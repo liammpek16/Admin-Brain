@@ -10,6 +10,7 @@ updated: '2026-11-26'
 tags:
   - learning
   - career
+repo: 'https://github.com/liammpek16/ml-foundations'
 local_path: 'C:/Users/liamm/ml-foundations'
 verify_cmd: 'uv run learn check'
 ---
