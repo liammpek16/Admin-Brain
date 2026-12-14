@@ -5,12 +5,18 @@ fresh brief is waiting each day. **Local only — no cloud agent, no API, $0.**
 
 - **Task name:** `AdminBrain-DailyBrief`
 - **When:** daily at **07:00** (runs when next available if the machine was off).
-- **What it runs:** `node tools/daily.js` → `metrics` (writes `Metrics/<date>.md`), then
-  `briefing` (writes `Briefings/<date>.md`: job hunt + news + AI), then `inbox` (writes the
-  `Daily/<date>.md` morning brief, which links the briefing).
-- The briefing's job-hunt section reads the Job Hunt board, which the desktop scheduled task
-  *Job hunt email sync* (07:34) updates from Gmail. Run the briefing after that task, or re-run
-  `npm run briefing` later in the morning, for the freshest rejections and invites.
+- **What it runs:** `node tools/daily.js` → `metrics` (writes `Metrics/<date>.md`) then
+  `inbox` (writes `Daily/<date>.md` morning brief).
+
+## Daily briefing (desktop scheduled task)
+
+The daily briefing is **not** part of the 07:00 job: it runs at **07:45** as the Claude desktop
+scheduled task **Daily briefing** (`daily-briefing`), after the *Job hunt email sync* (07:30–07:34)
+has updated the Job Hunt board from Gmail. That run builds `Briefings/<date>.md` (job hunt + news +
+AI), fills in the SE talking points, checks today's calendar read-only, and re-runs `inbox` so the
+Daily note links the briefing. Desktop tasks run while the Claude app is open; a run missed while the
+app was closed runs on next launch. Manage it in the app's scheduled tasks list (pause, Run now,
+edit). Without Claude, `npm run briefing` still builds everything except the talking points.
 
 ## Manage it (PowerShell)
 

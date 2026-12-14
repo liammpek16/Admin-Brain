@@ -44,8 +44,8 @@ Or use the switches in the HUD's **BRIEFING** panel (also on the phone).
 npm run briefing                  # write today's briefing
 node skills/briefing/briefing.js --print   # ...and print it
 ```
-It also runs every morning as part of `tools/daily.js` (Windows Task Scheduler,
-`AdminBrain-DailyBrief`), and the Daily note links it. Readable on the phone in the HUD's
+It runs every morning at 07:45 as the Claude desktop scheduled task **Daily briefing**, after the
+07:34 job-hunt email sync (see `docs/SCHEDULER.md`), and the Daily note links it. Readable on the phone in the HUD's
 **Files → Briefings** tab. Briefings are git-ignored (they hold job-hunt details).
 
 ## When Claude runs it (adds the parts that need judgment)
