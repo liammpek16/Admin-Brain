@@ -10,6 +10,10 @@ The script is deterministic and $0: no LLM. It reads public RSS/Atom feeds and t
 board's database read-only. It never reads or sends mail itself.
 
 ## Sections
+0. **Today's focus** (one line at the top, not a section, and in the spoken script right after the
+   greeting): the same list as the HUD's *Focus today*, from `focusToday()` in `skills/inbox` (each
+   project's `next`, which the HUD's goal selection sets). The briefing only reuses that ranking and
+   doesn't change its weights.
 1. **Job hunt** — from the Job Hunt board (`../job-hunt/data/jobhunt.db`, read-only). The board's
    own Gmail sync (desktop scheduled task *Job hunt email sync*, 07:34 daily) classifies emails and
    puts interviews on Google Calendar; this section reads what it stored:

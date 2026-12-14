@@ -171,3 +171,46 @@ test('audio is streamed with Range support and only for valid dates', async () =
   sendBriefingAudio({ headers: {} }, none, v, '2026-12-01');
   assert.equal(none.code, 404);
 });
+
+// ---- Today's focus (the HUD's Focus today list), woven in near the top ----
+import { focusItems, focusLine, buildBriefing } from '../skills/briefing/briefing.js';
+import { focusSentence } from '../skills/briefing/script.js';
+
+const FOCUS = ['Dota Coach: Add 3D map terrain (trees, river) and camera control', 'Admin Brain: add descriptions to feature goals', 'Start Stock Analyzer: define scope'];
+
+test('focusItems parses the Focus today strings', () => {
+  assert.deepEqual(focusItems([...FOCUS, 'Triage: call the bank']).map((f) => [f.kind, f.project]), [
+    ['next', 'Dota Coach'], ['next', 'Admin Brain'], ['start', 'Stock Analyzer'], ['triage', ''],
+  ]);
+});
+
+test('the written briefing has a Today\'s focus line above the first section, not a section of its own', async () => {
+  const fetcher = async () => ({ news: [], ai: [], failed: [], ok: 0, total: 0 });
+  const b = await buildBriefing({
+    now: new Date('2026-12-14T14:00:00Z'), sources: { news: [{ id: 'ap', name: 'AP' }] }, fetcher,
+    jobHuntLoader: async () => null, sheets: [], focusLoader: async () => FOCUS,
+  });
+  const line = b.body.split('\n').find((l) => l.startsWith("**Today's focus:**"));
+  assert.ok(line, 'focus line present');
+  assert.match(line, /add 3D map terrain \(trees, river\) and camera control in \*\*Dota Coach\*\*, then add descriptions to feature goals in \*\*Admin Brain\*\*, then start \*\*Stock Analyzer\*\* \(define scope\)\./);
+  assert.ok(b.body.indexOf(line) < b.body.indexOf('## '), 'comes before the first section');
+  assert.doesNotMatch(b.body, /## (Today's )?focus/i);
+  assert.equal(b.facts.focus.length, 3);
+  assert.equal(focusLine([]), null);
+});
+
+test('a failing focus lookup never breaks the briefing', async () => {
+  const b = await buildBriefing({
+    now: new Date('2026-12-14T14:00:00Z'), sources: {}, fetcher: async () => ({}), jobHuntLoader: async () => null, sheets: [],
+    focusLoader: async () => { throw new Error('vault unreadable'); }, sections: { jobHunt: true, news: false, ai: false },
+  });
+  assert.doesNotMatch(b.body, /Today's focus/);
+});
+
+test('the spoken script says today\'s focus right after the greeting', () => {
+  const said = focusSentence(focusItems(FOCUS));
+  assert.equal(said, "Today's focus: add 3D map terrain and camera control in Dota Coach, then add descriptions to feature goals in Admin Brain, and then start Stock Analyzer: define scope.");
+  assert.equal(focusSentence([]), '');
+  const s = buildScript({ ...facts, focus: focusItems(FOCUS.slice(0, 1)) });
+  assert.match(s, /^Good morning\. Here is your briefing for Monday, December 14\. Today's focus: add 3D map terrain and camera control in Dota Coach\.\n\nFirst, your job hunt/);
+});

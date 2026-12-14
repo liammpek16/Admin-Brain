@@ -126,12 +126,33 @@ function aiParagraph(ai, n) {
   return parts.length ? `In AI. ${parts.join(' ')}` : 'In AI, nothing new since yesterday.';
 }
 
+/** "Create the template" → "create the template"; acronyms and names like "M0" or "HUD" are left alone. */
+export const lowerFirst = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+
+/** "Today's focus: X in Dota Coach, then Y in Admin Brain, and then start Z." (from the HUD's Focus today). */
+export function focusSentence(focus = []) {
+  // For the ear: drop (asides), read "+" as "and", "a/b" as "a b", soften inner colons, lower-case
+  // the first word mid-sentence (unless it is an acronym like "M0" or "HUD").
+  const short = (t) =>
+    lowerFirst(speakable(String(t).replace(/\s*\([^)]*\)/g, '').replace(/\s*\+\s*/g, ' and ').replace(/(\w)\/(\w)/g, '$1 $2').replace(/:\s+/g, ', ')))
+      .replace(/[.!?]+$/, '');
+  const phrase = (f) =>
+    f.kind === 'triage' ? `sort out ${short(f.task)}`
+      : f.kind === 'start' ? `start ${speakable(f.project)}: ${short(f.task)}`
+      : f.kind === 'next' ? `${short(f.task)} in ${speakable(f.project)}`
+      : short(f.task);
+  const parts = focus.map(phrase).filter(Boolean);
+  if (!parts.length) return '';
+  const joined = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', then ')}, and then ${parts[parts.length - 1]}`;
+  return `Today's focus: ${joined}.`;
+}
+
 /** Build the script, sized to about 3–5 minutes by adding or dropping news and AI items. */
 export function buildScript(facts, { talking = [] } = {}) {
   const sections = facts.sections || { jobHunt: true, news: true, ai: true };
   const n = { news: 5, labs: 3, industry: 2, analysis: 1, community: 1 };
   const assemble = () => {
-    const P = [`Good morning. Here is your briefing for ${spokenDate(facts.date)}.`];
+    const P = [`Good morning. Here is your briefing for ${spokenDate(facts.date)}. ${focusSentence(facts.focus)}`.trim()];
     if (sections.jobHunt && facts.jobHunt) P.push(...jobHuntParagraphs(facts.jobHunt));
     if (sections.news) P.push(newsParagraph(facts.news || [], n.news));
     if (sections.ai) {

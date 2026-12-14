@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { extractFromXml } from '@extractus/feed-extractor';
 import { upsertNote, isMain, vaultPath, listMarkdown, readNote } from '../../adapters/obsidian/index.js';
 import { SECTIONS, readSettings, setSection } from './settings.js';
+import { getProjects } from '../vault/vault.js';
+import { focusToday, openInbox } from '../inbox/inbox.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -322,7 +324,37 @@ function renderJobHunt(v, now) {
 
 const ALL_ON = { jobHunt: true, news: true, ai: true };
 
-export function renderBriefing({ now = new Date(), news = [], ai = {}, jobHunt = null, failed = [], ok = 0, total = 0, sections = ALL_ON }) {
+// ---------- today's focus: the same list as the HUD's "Focus today" (skills/inbox focusToday) ----------
+/** The HUD's Focus today strings ("Project: next", "Start Project: next", "Triage: text"). */
+export async function loadFocus() {
+  return focusToday(await getProjects(), openInbox());
+}
+
+/** "Dota Coach: Add X" → { kind: 'next', project: 'Dota Coach', task: 'Add X' } (also Start / Triage). */
+export function focusItems(strings = []) {
+  return strings.map((f) => {
+    const m = String(f).match(/^(Triage|Start (.+?)|(.+?)): (.*)$/);
+    if (!m) return { kind: 'other', project: '', task: String(f) };
+    if (m[1] === 'Triage') return { kind: 'triage', project: '', task: m[4] };
+    if (m[2]) return { kind: 'start', project: m[2], task: m[4] };
+    return { kind: 'next', project: m[3], task: m[4] };
+  });
+}
+
+const lowerFirst = (t) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
+const focusPhrase = (f) =>
+  f.kind === 'triage' ? `triage "${md(f.task)}"`
+    : f.kind === 'start' ? `start **${md(f.project)}** (${md(f.task)})`
+    : f.kind === 'next' ? `${md(lowerFirst(f.task))} in **${md(f.project)}**`
+    : md(f.task);
+
+/** One line near the top, not a section: "Today's focus: X in Dota Coach, then Y in Admin Brain, then …". */
+export function focusLine(items) {
+  if (!items.length) return null;
+  return `**Today's focus:** ${items.map(focusPhrase).join(', then ')}.`;
+}
+
+export function renderBriefing({ now = new Date(), news = [], ai = {}, jobHunt = null, failed = [], ok = 0, total = 0, sections = ALL_ON, focus = [] }) {
   const aiCount = Object.values(ai).reduce((n, a) => n + a.length, 0);
   const headlines = news.length + aiCount;
   const L = [`# Daily briefing — ${fmtLong(now)}`, ''];
@@ -332,6 +364,8 @@ export function renderBriefing({ now = new Date(), news = [], ai = {}, jobHunt =
   if (off.length)
     L.push(`> Off: ${off.map((x) => x.label).join(', ')} — turn back on in the HUD or with \`npm run briefing -- --on ${off[0].cli}\`.`);
   L.push('');
+  const fl = focusLine(focus);
+  if (fl) L.push(fl, '');
   if (sections.jobHunt) L.push(...renderJobHunt(jobHunt, now));
   if (sections.news) L.push(...renderNews(news));
   if (sections.ai) L.push(...renderAI(ai, aiCount));
@@ -384,11 +418,14 @@ export async function buildBriefing({
   sources = loadSources(),
   fetcher = fetchAll,
   jobHuntLoader = loadJobHunt,
+  focusLoader = loadFocus,
   sheets = null,
   seen = {},
   sections = ALL_ON,
 } = {}) {
   const date = localDate(now);
+  let focus = [];
+  try { focus = focusItems(await focusLoader()); } catch (err) { console.error(`focus: ${err.message}`); }
   // A section that is off is never fetched or read: its sources are dropped before fetching.
   const noFeeds = { news: [], ai: [], failed: [], ok: 0, total: 0 };
   const wanted = { news: sections.news ? sources.news || [] : [], ai: sections.ai ? sources.ai || [] : [] };
@@ -403,7 +440,7 @@ export async function buildBriefing({
     try { jh = await jobHuntLoader(); } catch (err) { console.error(`job hunt: ${err.message}`); }
     jobHunt = jobHuntView(jh, sheets || loadPrepSheets(), now);
   }
-  const body = renderBriefing({ now, news, ai, jobHunt, failed: feeds.failed, ok: feeds.ok, total: feeds.total, sections });
+  const body = renderBriefing({ now, news, ai, jobHunt, failed: feeds.failed, ok: feeds.ok, total: feeds.total, sections, focus });
   const shown = [...news.flatMap((c) => c.items.map((i) => i.link)), ...Object.values(ai).flat().map((i) => i.link)];
   const data = {
     type: 'briefing',
@@ -415,11 +452,11 @@ export async function buildBriefing({
     ...(sections.jobHunt ? { interviews_today: jobHunt?.todays.length || 0 } : {}),
     ...(SECTIONS.some((x) => !sections[x.key]) ? { sections_off: SECTIONS.filter((x) => !sections[x.key]).map((x) => x.cli) } : {}),
   };
-  return { date, data, body, shown, failed: feeds.failed, facts: briefingFacts({ date, sections, news, ai, jobHunt }) };
+  return { date, data, body, shown, failed: feeds.failed, facts: briefingFacts({ date, sections, news, ai, jobHunt, focus }) };
 }
 
 /** The briefing's content as plain data (no markdown) — saved as Briefings/<date>.json for the spoken script. */
-export function briefingFacts({ date, sections = ALL_ON, news = [], ai = {}, jobHunt = null }) {
+export function briefingFacts({ date, sections = ALL_ON, news = [], ai = {}, jobHunt = null, focus = [] }) {
   const iv = (i) => ({
     company: i.company, title: i.title || '', start: i.start || null, end: i.end || null,
     needsBooking: !!i.needsBooking, prep: i.prep ? i.prep.name : null,
@@ -428,6 +465,7 @@ export function briefingFacts({ date, sections = ALL_ON, news = [], ai = {}, job
   return {
     date,
     sections,
+    focus,
     jobHunt: sections.jobHunt && jobHunt
       ? {
           todays: jobHunt.todays.map(iv),
