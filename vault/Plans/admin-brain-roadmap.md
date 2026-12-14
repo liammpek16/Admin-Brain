@@ -78,7 +78,8 @@ project from one place, capture notes without leaving it, and eventually drive i
 
 > Tick a box in Obsidian to mark a goal done — Admin Brain's progress % updates automatically
 > across the brief, HUD, and metrics. Order here is a suggestion; reorder freely.
-- [ ] Phone layout polish: text wraps awkwardly in narrow boxes on the iPhone; widen fields and tidy wrapping #improvement
+- [x] Phone layout polish: text wraps awkwardly in narrow boxes on the iPhone; widen fields and tidy wrapping #improvement
+  - _Done 2026-12-14: goal text gets the full width (it was squeezed beside invisible hover-only buttons), edit buttons sit in a visible row underneath, words no longer split mid-word, nothing runs off the right edge, and long text uses Exo 2 on the phone._
   - _Description: noted 2026-12-14 while testing the new phone access. Works, but some boxes are too narrow so words break onto the next line._
 - [x] New HUD visual theme (colors + fonts), keeping the sci-fi tech HUD feel #improvement
   - _Done 2026-12-14: Arc cyan palette + Exo 2 / IBM Plex Mono, fonts bundled locally._
