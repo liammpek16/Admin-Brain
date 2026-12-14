@@ -1,6 +1,12 @@
 const HEALTH = { green: '🟢', yellow: '🟡', red: '🔴', gray: '⚪' };
 const $ = (id) => document.getElementById(id);
 
+// Phone access (via Tailscale): the server says whether this page came through the phone listener.
+// On the phone, PC-only controls are hidden by CSS (body.remote) and refused by the server anyway.
+fetch('/api/whoami').then((r) => r.json()).then((w) => {
+  if (w && w.remote) document.body.classList.add('remote');
+}).catch(() => {});
+
 // Latest /api/overview payload — stashed so the audio briefing (🔊 AGENDA) can read today's
 // focus/attention without re-fetching. Updated on every loadOverview().
 let lastOverview = null;

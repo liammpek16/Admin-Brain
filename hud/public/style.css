@@ -292,3 +292,27 @@ li { margin: 5px 0; }
   .project-create-fields { grid-template-columns: 1fr 1fr; }
   .project-create-fields label:first-child, .project-create-fields label:nth-child(2) { grid-column: 1 / -1; }
 }
+
+/* ---- phone (iPhone home-screen app) ---- */
+@media (max-width: 600px) {
+  .grid { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left)); }
+  .panel.wide { grid-column: auto; }
+  .bar { padding-top: env(safe-area-inset-top); }
+  .topline { flex-wrap: wrap; gap: 8px; }
+  .hero .reactor { display: none; }
+  #goals-board, .loop-active { grid-template-columns: minmax(0, 1fr); }
+  .panel { min-width: 0; overflow-wrap: anywhere; }
+  pre.log { white-space: pre-wrap; }
+  .proj-head { display: none; }
+  .proj-row { grid-template-columns: 1fr 1fr; row-gap: 4px; }
+  .proj-row .name, .proj-row .next { grid-column: 1 / -1; }
+  .goal-input, input, select, textarea { font-size: 16px; } /* stops iOS zooming into fields */
+  .foot { padding-bottom: max(10px, env(safe-area-inset-bottom)); flex-wrap: wrap; }
+  .scanlines { display: none; }
+}
+
+/* ---- phone access: PC-only controls are hidden (the server refuses them too) ---- */
+body.remote #new-project, body.remote #project-create-form, body.remote .loop-new,
+body.remote .loop-act, body.remote .goal-run, body.remote .goal-del, body.remote .webapp-btn,
+body.remote .deck, body.remote #voice-btn, body.remote #voice-status { display: none !important; }
+body.remote select.edit { pointer-events: none; opacity: 0.75; }

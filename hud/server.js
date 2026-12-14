@@ -1,6 +1,7 @@
 // Admin Brain HUD — tiny local gap-filler over the vault. Zero new deps (Node http).
 // Reuses the existing skills for synthesis and SPAWNS them for the action deck.
 // Bound to 127.0.0.1 only; runnable skills are a fixed allowlist (no arbitrary commands).
+// A second 127.0.0.1 listener serves the phone through Tailscale, behind a token (hud/remote.js).
 
 import http from 'node:http';
 import https from 'node:https';
@@ -14,12 +15,14 @@ import { openInbox, focusToday, summaryParagraph } from '../skills/inbox/inbox.j
 import { trend } from '../skills/trends/trends.js';
 import { normalizeUsage, readUsageResets } from '../skills/usage/usage.js';
 import { readFolder, readNote, upsertNote, vaultPath } from '../adapters/obsidian/index.js';
+import { readToken, checkToken, isSignedIn, sessionCookie, isAllowedRemote, makeLoginLimiter, COOKIE } from './remote.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const PUBLIC = path.join(__dirname, 'public');
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.ADMIN_BRAIN_HUD_PORT) || 4173;
+const REMOTE_PORT = Number(process.env.ADMIN_BRAIN_REMOTE_PORT) || 4174;
 
 // Fixed allowlist — the ONLY things the deck can execute.
 const RUNNABLE = {
@@ -29,7 +32,10 @@ const RUNNABLE = {
   brief: 'brief.js',
 };
 
-const MIME = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json' };
+const MIME = {
+  '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json',
+  '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json',
+};
 
 function sendJson(res, code, obj) {
   const body = JSON.stringify(obj);
@@ -279,9 +285,67 @@ function serveStatic(req, res) {
   fs.createReadStream(file).pipe(res);
 }
 
-const server = http.createServer(async (req, res) => {
+// ---- Phone access (second listener; see hud/remote.js + docs/PHONE.md) ----
+// Files the phone may load before signing in: the sign-in page and the home-screen icon/manifest.
+const REMOTE_PUBLIC = new Set(['/login.html', '/manifest.webmanifest', '/icon-180.png', '/icon-512.png']);
+const loginLimiter = makeLoginLimiter();
+
+function serveFile(res, name, code = 200) {
+  const file = path.join(PUBLIC, name);
+  res.writeHead(code, { 'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream' });
+  fs.createReadStream(file).pipe(res);
+}
+
+// Returns true if it fully handled the request (sign-in, refusal), false to continue routing.
+async function remoteGate(req, res, url) {
+  res.setHeader('x-frame-options', 'DENY');
+  res.setHeader('referrer-policy', 'no-referrer');
+  res.setHeader('x-content-type-options', 'nosniff');
+  const token = readToken();
+  if (!token) { sendJson(res, 503, { ok: false, output: 'Phone access is off: no token file. Run  npm run hud:token  on the PC.' }); return true; }
+
+  if (req.method === 'POST' && url.pathname === '/api/login') {
+    if (loginLimiter.locked()) { sendJson(res, 429, { ok: false, output: 'Too many wrong tokens. Try again in 15 minutes.' }); return true; }
+    let candidate = '';
+    try { candidate = String(JSON.parse((await readBody(req)) || '{}').token || ''); } catch {}
+    if (!checkToken(candidate, token)) { loginLimiter.fail(); sendJson(res, 401, { ok: false, output: 'Wrong token.' }); return true; }
+    loginLimiter.reset();
+    res.setHeader('set-cookie', sessionCookie(token));
+    sendJson(res, 200, { ok: true, output: 'Signed in.' });
+    return true;
+  }
+
+  if (!isSignedIn(req, token)) {
+    if (url.pathname.startsWith('/api/')) sendJson(res, 401, { ok: false, output: 'Sign in first.' });
+    else if (req.method === 'GET' && REMOTE_PUBLIC.has(url.pathname)) serveStatic(req, res);
+    else serveFile(res, 'login.html');
+    return true;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/logout') {
+    res.setHeader('set-cookie', `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`);
+    sendJson(res, 200, { ok: true, output: 'Signed out.' });
+    return true;
+  }
+  if (url.pathname.startsWith('/api/')) {
+    if (!isAllowedRemote(req.method, url.pathname)) {
+      sendJson(res, 403, { ok: false, output: 'Not available from the phone. Use the HUD on the PC for this.' });
+      return true;
+    }
+    if (req.method === 'POST' && !String(req.headers['content-type'] || '').startsWith('application/json')) {
+      sendJson(res, 415, { ok: false, output: 'JSON only.' });
+      return true;
+    }
+    res.setHeader('cache-control', 'no-store');
+  }
+  return false;
+}
+
+const handle = (remote) => async (req, res) => {
   try {
-    const url = new URL(req.url, `http://${HOST}:${PORT}`);
+    const url = new URL(req.url, `http://${HOST}`);
+    if (remote && await remoteGate(req, res, url)) return;
+    if (req.method === 'GET' && url.pathname === '/api/whoami') return sendJson(res, 200, { remote });
     if (req.method === 'GET' && url.pathname === '/api/overview') return sendJson(res, 200, await overview());
     if (req.method === 'GET' && url.pathname === '/api/trends')
       return sendJson(res, 200, trendSeries(url.searchParams.get('metric') || 'projects_active'));
@@ -400,7 +464,22 @@ const server = http.createServer(async (req, res) => {
   } catch (e) {
     sendJson(res, 500, { error: String((e && e.message) || e) });
   }
-});
+};
+
+const server = http.createServer(handle(false));
+
+// Phone listener: only when a token exists, and only on 127.0.0.1 (Tailscale serve forwards to it).
+if (readToken()) {
+  const remoteServer = http.createServer(handle(true));
+  remoteServer.on('error', (err) => {
+    console.error(`Phone listener not started on ${HOST}:${REMOTE_PORT}: ${err && err.message ? err.message : err}`);
+  });
+  remoteServer.listen(REMOTE_PORT, HOST, () => {
+    console.log(`Phone access   → http://${HOST}:${REMOTE_PORT}  (reach it via Tailscale serve; token sign-in required)`);
+  });
+} else {
+  console.log('Phone access off (no hud/remote-token.local). Run  npm run hud:token  to turn it on.');
+}
 
 // Fail friendly instead of throwing an unhandled 'error' with a stack trace.
 server.on('error', (err) => {
