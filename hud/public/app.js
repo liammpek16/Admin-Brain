@@ -900,7 +900,75 @@ $('pair-btn').addEventListener('click', async () => {
 });
 $('pair-close').addEventListener('click', () => { $('pair-modal').hidden = true; });
 
-// ---- Daily briefing: section switches (an off section is not fetched) + run now (PC only) ----
+// ---- Daily briefing: rendered note, Listen (Kokoro audio), section switches, run now (PC only) ----
+const briefing = { date: null, polling: null };
+
+async function loadBriefing() {
+  let v;
+  try { v = await fetch('/api/briefing/today').then((r) => r.json()); }
+  catch { $('briefing-doc').innerHTML = '<p class="dim">Briefing unavailable.</p>'; return; }
+  briefing.date = v.date;
+  const listen = $('briefing-listen');
+  if (!v.date) {
+    $('briefing-date').textContent = '';
+    $('briefing-doc').innerHTML = '<p class="dim">No briefing yet. Press RUN NOW, or wait for the 07:45 run.</p>';
+    listen.disabled = true;
+    return;
+  }
+  const day = new Date(`${v.date}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
+  $('briefing-date').textContent = v.isToday ? `· ${day}` : `· ${day} (latest — none yet today)`;
+  $('briefing-doc').innerHTML = v.html; // rendered + sanitized on the server (skills/briefing/render.js)
+  listen.disabled = !v.listenable;
+  listen.title = v.listenable ? 'Play this briefing as audio' : 'Made before Listen existed: press RUN NOW first';
+  if (briefing.polling) return; // a job is running; its poll updates the button
+  listen.textContent = '▶ LISTEN';
+}
+
+function playBriefing(fresh) {
+  const audio = $('briefing-audio');
+  const src = `/api/briefing/audio?date=${encodeURIComponent(briefing.date)}${fresh ? `&t=${Date.now()}` : ''}`;
+  if (fresh || !audio.src.includes(`date=${briefing.date}`)) audio.src = src;
+  audio.hidden = false;
+  audio.play().catch(() => { $('briefing-note').textContent = 'Audio ready: press play.'; });
+}
+
+async function listenStatus(method) {
+  const opts = method === 'POST'
+    ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ date: briefing.date }) }
+    : {};
+  const url = method === 'POST' ? '/api/briefing/listen' : `/api/briefing/listen?date=${encodeURIComponent(briefing.date)}`;
+  const r = await fetch(url, opts);
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.status);
+  return data;
+}
+
+$('briefing-listen').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  if (!briefing.date || briefing.polling) return;
+  btn.disabled = true;
+  try {
+    // POST rebuilds the spoken script and makes audio only if the script changed since last time.
+    let s = await listenStatus('POST');
+    if (s.state === 'ready') { btn.disabled = false; return playBriefing(false); }
+    btn.textContent = '⏳ MAKING AUDIO…';
+    $('briefing-note').textContent = 'Turning the briefing into speech (Kokoro, about a minute)…';
+    briefing.polling = setInterval(async () => {
+      try { s = await listenStatus('GET'); } catch (err) { s = { state: 'error', error: err.message }; }
+      if (s.state === 'working') return;
+      clearInterval(briefing.polling);
+      briefing.polling = null;
+      btn.disabled = false;
+      btn.textContent = '▶ LISTEN';
+      if (s.state === 'ready') { $('briefing-note').textContent = '✓ Audio ready.'; playBriefing(true); }
+      else $('briefing-note').textContent = `✗ ${s.error || 'could not make audio'}`;
+    }, 2000);
+  } catch (err) {
+    btn.disabled = false;
+    $('briefing-note').textContent = `✗ ${err.message}`;
+  }
+});
+
 function renderBriefingSwitches(data) {
   $('briefing-switches').innerHTML = data.sections.map((x) =>
     `<label class="${x.on ? '' : 'off'}"><input type="checkbox" data-section="${escAttr(x.key)}" ${x.on ? 'checked' : ''} />` +
@@ -934,7 +1002,8 @@ $('briefing-run').addEventListener('click', async (e) => {
   $('briefing-note').textContent = '▶ building today’s briefing…';
   try {
     const r = await fetch('/api/run/briefing', { method: 'POST' }).then((x) => x.json());
-    $('briefing-note').textContent = r.ok ? '✓ written — open FILES → Briefings.' : `✗ ${(r.output || '').split('\n')[0]}`;
+    $('briefing-note').textContent = r.ok ? '✓ Briefing updated.' : `✗ ${(r.output || '').split('\n')[0]}`;
+    await loadBriefing();
   } catch (err) {
     $('briefing-note').textContent = `✗ ${err}`;
   } finally {
@@ -942,3 +1011,4 @@ $('briefing-run').addEventListener('click', async (e) => {
   }
 });
 loadBriefingSettings();
+loadBriefing();

@@ -415,7 +415,34 @@ export async function buildBriefing({
     ...(sections.jobHunt ? { interviews_today: jobHunt?.todays.length || 0 } : {}),
     ...(SECTIONS.some((x) => !sections[x.key]) ? { sections_off: SECTIONS.filter((x) => !sections[x.key]).map((x) => x.cli) } : {}),
   };
-  return { date, data, body, shown, failed: feeds.failed };
+  return { date, data, body, shown, failed: feeds.failed, facts: briefingFacts({ date, sections, news, ai, jobHunt }) };
+}
+
+/** The briefing's content as plain data (no markdown) — saved as Briefings/<date>.json for the spoken script. */
+export function briefingFacts({ date, sections = ALL_ON, news = [], ai = {}, jobHunt = null }) {
+  const iv = (i) => ({
+    company: i.company, title: i.title || '', start: i.start || null, end: i.end || null,
+    needsBooking: !!i.needsBooking, prep: i.prep ? i.prep.name : null,
+  });
+  const aiItem = (i) => ({ title: i.title, source: i.source, tags: i.tags || [], ...(i.points != null ? { points: i.points } : {}) });
+  return {
+    date,
+    sections,
+    jobHunt: sections.jobHunt && jobHunt
+      ? {
+          todays: jobHunt.todays.map(iv),
+          upcoming: jobHunt.upcoming.map(iv),
+          moves: jobHunt.moves.map((m) => ({ status: m.status, label: m.label, company: m.company, title: m.title })),
+          followUps: jobHunt.followUps.length,
+          counts: jobHunt.counts,
+          stale: jobHunt.stale,
+        }
+      : null,
+    news: sections.news ? news.map((c) => ({ title: c.lead.title, source: c.lead.source, outlets: c.outlets })) : [],
+    ai: sections.ai
+      ? Object.fromEntries(['labs', 'industry', 'analysis', 'community'].map((g) => [g, (ai[g] || []).map(aiItem)]))
+      : null,
+  };
 }
 
 /** Keep an existing note's filled-in talking points when the briefing is regenerated the same day. */
@@ -445,10 +472,13 @@ if (isMain(import.meta.url)) {
   }
   const seenFile = path.join(vaultPath(), 'State', 'briefing-seen.json');
   const seen = loadSeen(seenFile);
-  const { date, data, body, shown, failed } = await buildBriefing({ seen, sections: readSettings(vaultPath()) });
+  const { date, data, body, shown, failed, facts } = await buildBriefing({ seen, sections: readSettings(vaultPath()) });
   const target = path.join(vaultPath(), 'Briefings', `${date}.md`);
   const old = fs.existsSync(target) ? readNote(target).body : '';
   const file = upsertNote('Briefings', date, data, keepTalkingPoints(body, old));
+  fs.writeFileSync(path.join(vaultPath(), 'Briefings', `${date}.json`), JSON.stringify(facts, null, 1), 'utf8');
+  const { writeScript } = await import('./script.js');
+  console.log(`Wrote spoken script -> ${writeScript(vaultPath(), date)}`);
   for (const l of shown) if (!seen[l]) seen[l] = date;
   saveSeen(seenFile, seen, date);
   for (const f of failed) console.error(`source failed: ${f.name} — ${f.error}`);

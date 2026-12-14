@@ -19,6 +19,9 @@ import { readToken, ensureToken, checkToken, isSignedIn, sessionCookie, isAllowe
 import QRCode from 'qrcode';
 import { FOLDERS, listFiles, readFile, saveFile, FilesError } from './files.js';
 import { SECTIONS as BRIEFING_SECTIONS, readSettings as readBriefingSettings, setSection as setBriefingSection } from '../skills/briefing/settings.js';
+import { briefingView, sendBriefingAudio } from './briefing.js';
+import { startAudioJob, audioStatus, DATE_RE } from '../skills/briefing/audio.js';
+import { localDate } from '../skills/briefing/briefing.js';
 import { execFile } from 'node:child_process';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -411,6 +414,20 @@ const handle = (remote) => async (req, res) => {
         throw e;
       }
     }
+    // Daily briefing: rendered note, and Listen (Kokoro audio made once per script, then streamed).
+    if (req.method === 'GET' && url.pathname === '/api/briefing/today')
+      return sendJson(res, 200, briefingView(vaultPath(), localDate(new Date())));
+    if (url.pathname === '/api/briefing/listen') {
+      let date = url.searchParams.get('date');
+      if (req.method === 'POST') {
+        try { date = JSON.parse((await readBody(req)) || '{}').date; } catch { date = null; }
+      }
+      if (!DATE_RE.test(String(date || ''))) return sendJson(res, 400, { error: 'bad date' });
+      if (req.method === 'POST') return sendJson(res, 200, startAudioJob(vaultPath(), date));
+      if (req.method === 'GET') return sendJson(res, 200, audioStatus(vaultPath(), date));
+    }
+    if (req.method === 'GET' && url.pathname === '/api/briefing/audio')
+      return sendBriefingAudio(req, res, vaultPath(), url.searchParams.get('date'));
     // Daily briefing section switches (skills/briefing/settings.js). A section that is off is not fetched.
     if (url.pathname === '/api/briefing/settings') {
       const v = vaultPath();

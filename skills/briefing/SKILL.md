@@ -28,6 +28,20 @@ board's database read-only. It never reads or sends mail itself.
 
 Sources live in `sources.json`; edit that file to swap any of them.
 
+## Reading and listening
+- **HUD:** the BRIEFING panel on the projects tab shows the latest briefing, rendered. **▶ LISTEN**
+  plays it as audio (on the phone too).
+- **Spoken script:** each run also writes `Briefings/<date>.json` (the facts) and
+  `Briefings/<date>-script.txt`: plain sentences for the ear, with no markdown or URLs, about 3–5
+  minutes long. The script includes the talking points once they are filled in. Novak can read the
+  same file aloud.
+- **Audio:** `npm run briefing:audio` (or the first ▶ LISTEN of the day) turns the script into
+  `Briefings/<date>-audio.wav` with Kokoro TTS, the same engine and voice as Novak (`bm_george`,
+  via `C:\Users\liamm\voice-claude`'s Python and `desk/tts.py`). It runs locally, costs nothing,
+  and takes about a minute for 4 minutes of speech. Audio is cached per day and remade only when
+  the script changes. Env: `ADMIN_BRAIN_NOVAK_DIR`, `ADMIN_BRAIN_TTS_PYTHON`,
+  `ADMIN_BRAIN_TTS_VOICE`, `ADMIN_BRAIN_TTS_SPEED`.
+
 ## Turning sections on and off
 Each section (job hunt, news, AI) has a switch, saved in `vault/State/briefing-settings.json`
 (missing = on). An off section is skipped entirely: no feed is fetched, the job-hunt board is not

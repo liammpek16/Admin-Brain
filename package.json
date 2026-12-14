@@ -11,6 +11,7 @@
     "metrics": "node skills/metrics/metrics.js",
     "inbox": "node skills/inbox/inbox.js",
     "briefing": "node skills/briefing/briefing.js",
+    "briefing:audio": "node skills/briefing/audio.js",
     "trends": "node skills/trends/trends.js",
     "usage": "node skills/usage/usage.js",
     "select": "node skills/select/select.js",
@@ -24,6 +25,7 @@
   "dependencies": {
     "@extractus/feed-extractor": "^8.0.4",
     "gray-matter": "^4.0.3",
+    "marked": "^18.4.1",
     "qrcode": "^1.5.4",
     "simple-git": "^3.27.0"
   }
