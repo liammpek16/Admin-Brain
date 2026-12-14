@@ -1,6 +1,6 @@
 ---
 type: cycle
-project: Voice Claude Assistant
+project: Novak
 stage: verify
 status: done
 task: >-

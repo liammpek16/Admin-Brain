@@ -3,16 +3,16 @@ type: project
 name: ML Foundations
 status: active
 health: green
-priority: med
-next: 'Day 1: Setup + tensors'
+priority: high
+next: 'Day 2: Autograd from scratch'
 started: '2026-11-26'
-updated: '2026-11-26'
+updated: '2026-12-14'
 tags:
   - learning
   - career
 repo: 'https://github.com/liammpek16/ml-foundations'
 local_path: 'C:/Users/liamm/ml-foundations'
-verify_cmd: 'uv run learn check'
+verify_cmd: uv run learn check
 ---
 
 ## Summary

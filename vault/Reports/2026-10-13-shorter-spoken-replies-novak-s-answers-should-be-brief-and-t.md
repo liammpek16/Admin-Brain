@@ -1,6 +1,6 @@
 ---
 type: report
-project: Voice Claude Assistant
+project: Novak
 task: >-
   Shorter spoken replies — Novak's answers should be brief and to the point,
   with detail left to the vault

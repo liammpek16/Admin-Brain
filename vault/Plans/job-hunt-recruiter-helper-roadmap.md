@@ -71,6 +71,8 @@ are in this file's git history.
 ### Outcome
 - [ ] get first interview
   - _Description: the success metric, not a build step; the loop should not SELECT it._
+- [ ] Feed the daily email sync results into the daily briefing #improvement
+  - _Description: added 2026-12-14 (Liam). Connect the daily 'Job hunt email sync' scheduled task (7:30am; results from 'node skills/mail/mail.js status' in the job-hunt repo: last run, status changes, upcoming interviews, review tray) to the daily briefing, so the morning brief shows pipeline moves, interviews to attend or book, and emails waiting for review._
 
 ## Risks
 - **Coverage:** ATS boards miss Workday/iCIMS enterprises. Measured by coverage % from

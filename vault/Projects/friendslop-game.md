@@ -3,11 +3,11 @@ type: project
 name: friendslop game
 status: planned
 health: yellow
-priority: med
-updated: '2026-10-13'
+priority: low
+updated: '2026-12-14'
 repo: 'https://github.com/liammpek16/friendslop-game'
 local_path: 'C:/Users/liamm/friendslop-game'
-verify_cmd: 'powershell -NoProfile -ExecutionPolicy Bypass -File tools/verify.ps1'
+verify_cmd: powershell -NoProfile -ExecutionPolicy Bypass -File tools/verify.ps1
 ---
 
 ## Summary

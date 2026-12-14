@@ -2,7 +2,7 @@
 type: plan
 kind: roadmap
 created: '2026-10-08'
-project: Voice Claude Assistant
+project: Novak
 horizon: quarter
 status: active
 ---
@@ -70,3 +70,5 @@ Design and rationale: [[voice-claude-assistant-feasibility]].
   - _Description: idea noted 2026-12-14, to edit later. Remote Control now links a running Claude Code session on the PC to the Claude iPhone app (verified working 2026-12-14; full access to the Admin Brain and terminal from the phone). That covers much of what the Novak bridge was built for. Rethink Novak as a thin voice in/out for whatever Claude session is running (room, then phone + earbud), instead of maintaining its own Agent SDK session. Related to the open "Phone fallback via Claude Code Remote Control" goal._
 - [ ] Make Novak a voice front-end to this Claude Code chat: the room device takes speech, sends it into the same Claude Code session you use on PC and phone, and speaks back a short voice-ready summary of the reply #feature
   - _Description: added 2026-12-14 (Liam). Keep the physical device in the room (shows details on screen, talks), but stop running its own separate brain. Flow: wake word, then speech-to-text on the Pi/bridge, then the text goes to the shared Claude Code session (Remote Control / the Admin Brain session), then Claude's full answer is condensed into a few spoken sentences, then Kokoro TTS on the Novak speaker. The full answer stays readable in the chat. Builds on the earlier "Refactor Novak around Claude Code Remote Control" idea. Open: how the bridge joins the session, what the screen shows, and how spoken approvals carry over._
+- [ ] Auto-read the daily briefing aloud each morning #improvement
+  - _Description: added 2026-12-14 (Liam). A scheduled task (~7:30 AM) compiles the Admin Brain daily briefing; Novak triggers on it and reads it aloud in Liam's room automatically, no prompt needed. Depends on the Admin Brain daily briefing feature (in progress)._

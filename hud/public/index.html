@@ -68,9 +68,13 @@
       <ol id="focus-list"><li class="dim">…</li></ol>
     </section>
 
-    <section class="panel briefing" data-tag="DAILY"><h2>BRIEFING <button id="briefing-run" class="btn briefing-run" type="button">RUN NOW</button></h2>
+    <section class="panel wide briefing" data-tag="DAILY"><h2>BRIEFING <span class="dim" id="briefing-date"></span>
+      <button id="briefing-listen" class="btn briefing-listen" type="button" disabled>▶ LISTEN</button>
+      <button id="briefing-run" class="btn briefing-run" type="button">RUN NOW</button></h2>
+      <audio id="briefing-audio" class="briefing-audio" controls preload="none" hidden></audio>
       <div id="briefing-switches" class="briefing-switches"><span class="dim">…</span></div>
-      <p class="dim briefing-note" id="briefing-note">Off sections are skipped entirely. Read it under FILES → Briefings.</p>
+      <p class="dim briefing-note" id="briefing-note">Sections that are off are skipped entirely.</p>
+      <article id="briefing-doc" class="briefing-doc"><p class="dim">…</p></article>
     </section>
 
     <section class="panel wide" data-tag="DB.PROJECTS"><h2>PROJECTS <button id="new-project" class="btn project-create-toggle" type="button" aria-expanded="false" aria-controls="project-create-form">+ NEW PROJECT</button></h2>

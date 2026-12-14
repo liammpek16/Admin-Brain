@@ -14,7 +14,9 @@ The daily briefing is **not** part of the 07:00 job: it runs at **07:45** as the
 scheduled task **Daily briefing** (`daily-briefing`), after the *Job hunt email sync* (07:30–07:34)
 has updated the Job Hunt board from Gmail. That run builds `Briefings/<date>.md` (job hunt + news +
 AI), fills in the SE talking points, checks today's calendar read-only, and re-runs `inbox` so the
-Daily note links the briefing. Desktop tasks run while the Claude app is open; a run missed while the
+Daily note links the briefing. The first ▶ LISTEN of the day in the HUD makes the spoken audio (about
+a minute). To have it ready at 07:45 instead, add `npm run briefing:audio` to that task after the
+talking points. Desktop tasks run while the Claude app is open; a run missed while the
 app was closed runs on next launch. Manage it in the app's scheduled tasks list (pause, Run now,
 edit). Without Claude, `npm run briefing` still builds everything except the talking points.
 

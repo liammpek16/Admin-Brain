@@ -10,6 +10,10 @@ The script is deterministic and $0: no LLM. It reads public RSS/Atom feeds and t
 board's database read-only. It never reads or sends mail itself.
 
 ## Sections
+0. **Today's focus** (one line at the top, not a section, and in the spoken script right after the
+   greeting): the same list as the HUD's *Focus today*, from `focusToday()` in `skills/inbox` (each
+   project's `next`, which the HUD's goal selection sets). The briefing only reuses that ranking and
+   doesn't change its weights.
 1. **Job hunt** — from the Job Hunt board (`../job-hunt/data/jobhunt.db`, read-only). The board's
    own Gmail sync (desktop scheduled task *Job hunt email sync*, 07:34 daily) classifies emails and
    puts interviews on Google Calendar; this section reads what it stored:
@@ -27,6 +31,20 @@ board's database read-only. It never reads or sends mail itself.
 4. **SE talking points** — empty from the script; filled in when Claude runs the briefing (below).
 
 Sources live in `sources.json`; edit that file to swap any of them.
+
+## Reading and listening
+- **HUD:** the BRIEFING panel on the projects tab shows the latest briefing, rendered. **▶ LISTEN**
+  plays it as audio (on the phone too).
+- **Spoken script:** each run also writes `Briefings/<date>.json` (the facts) and
+  `Briefings/<date>-script.txt`: plain sentences for the ear, with no markdown or URLs, about 3–5
+  minutes long. The script includes the talking points once they are filled in. Novak can read the
+  same file aloud.
+- **Audio:** `npm run briefing:audio` (or the first ▶ LISTEN of the day) turns the script into
+  `Briefings/<date>-audio.wav` with Kokoro TTS, the same engine and voice as Novak (`bm_george`,
+  via `C:\Users\liamm\voice-claude`'s Python and `desk/tts.py`). It runs locally, costs nothing,
+  and takes about a minute for 4 minutes of speech. Audio is cached per day and remade only when
+  the script changes. Env: `ADMIN_BRAIN_NOVAK_DIR`, `ADMIN_BRAIN_TTS_PYTHON`,
+  `ADMIN_BRAIN_TTS_VOICE`, `ADMIN_BRAIN_TTS_SPEED`.
 
 ## Turning sections on and off
 Each section (job hunt, news, AI) has a switch, saved in `vault/State/briefing-settings.json`
