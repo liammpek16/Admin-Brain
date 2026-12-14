@@ -34,17 +34,17 @@ Desktop browser  ─────────────────────
    sign-in turned on — that login is the key to your network).
 2. In the Tailscale admin console → **DNS**: turn on **MagicDNS** and **HTTPS Certificates**.
 3. Start (or restart) the HUD: `npm run hud`.
-5. Give the phone listener a private HTTPS address:
+4. Give the phone listener a private HTTPS address:
    ```powershell
    tailscale serve --bg 4174
    ```
    `tailscale serve status` shows the address, like `https://<pc-name>.<your-tailnet>.ts.net`.
    **Use `serve`, never `funnel`** — funnel publishes to the public internet.
-6. Keep the PC awake when plugged in:
+5. Keep the PC awake when plugged in:
    ```powershell
    powercfg /change standby-timeout-ac 0
    ```
-7. Optional, start the HUD at every sign-in:
+6. Optional, start the HUD at every sign-in:
    ```powershell
    powershell -ExecutionPolicy Bypass -File hud\install-autostart.ps1
    ```
