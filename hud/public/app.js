@@ -899,3 +899,46 @@ $('pair-btn').addEventListener('click', async () => {
   }
 });
 $('pair-close').addEventListener('click', () => { $('pair-modal').hidden = true; });
+
+// ---- Daily briefing: section switches (an off section is not fetched) + run now (PC only) ----
+function renderBriefingSwitches(data) {
+  $('briefing-switches').innerHTML = data.sections.map((x) =>
+    `<label class="${x.on ? '' : 'off'}"><input type="checkbox" data-section="${escAttr(x.key)}" ${x.on ? 'checked' : ''} />` +
+    `${esc(x.label)} <span class="dim">${x.on ? 'on' : 'off'}</span></label>`).join('');
+}
+async function loadBriefingSettings() {
+  try { renderBriefingSwitches(await fetch('/api/briefing/settings').then((r) => r.json())); }
+  catch { $('briefing-switches').innerHTML = '<span class="dim">unavailable</span>'; }
+}
+$('briefing-switches').addEventListener('change', async (e) => {
+  const box = e.target.closest('input[data-section]');
+  if (!box) return;
+  box.disabled = true;
+  try {
+    const r = await fetch('/api/briefing/settings', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ section: box.dataset.section, on: box.checked }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || r.status);
+    renderBriefingSwitches(data);
+  } catch (err) {
+    box.checked = !box.checked;
+    box.disabled = false;
+    $('briefing-note').textContent = `✗ could not save: ${err.message}`;
+  }
+});
+$('briefing-run').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  $('briefing-note').textContent = '▶ building today’s briefing…';
+  try {
+    const r = await fetch('/api/run/briefing', { method: 'POST' }).then((x) => x.json());
+    $('briefing-note').textContent = r.ok ? '✓ written — open FILES → Briefings.' : `✗ ${(r.output || '').split('\n')[0]}`;
+  } catch (err) {
+    $('briefing-note').textContent = `✗ ${err}`;
+  } finally {
+    btn.disabled = false;
+  }
+});
+loadBriefingSettings();

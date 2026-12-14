@@ -10,6 +10,7 @@
     "projects": "node skills/vault/vault.js",
     "metrics": "node skills/metrics/metrics.js",
     "inbox": "node skills/inbox/inbox.js",
+    "briefing": "node skills/briefing/briefing.js",
     "trends": "node skills/trends/trends.js",
     "usage": "node skills/usage/usage.js",
     "select": "node skills/select/select.js",
@@ -21,6 +22,7 @@
     "hud:token": "node hud/token.js"
   },
   "dependencies": {
+    "@extractus/feed-extractor": "^8.0.4",
     "gray-matter": "^4.0.3",
     "qrcode": "^1.5.4",
     "simple-git": "^3.27.0"

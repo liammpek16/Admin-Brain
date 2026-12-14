@@ -8,6 +8,16 @@ fresh brief is waiting each day. **Local only — no cloud agent, no API, $0.**
 - **What it runs:** `node tools/daily.js` → `metrics` (writes `Metrics/<date>.md`) then
   `inbox` (writes `Daily/<date>.md` morning brief).
 
+## Daily briefing (desktop scheduled task)
+
+The daily briefing is **not** part of the 07:00 job: it runs at **07:45** as the Claude desktop
+scheduled task **Daily briefing** (`daily-briefing`), after the *Job hunt email sync* (07:30–07:34)
+has updated the Job Hunt board from Gmail. That run builds `Briefings/<date>.md` (job hunt + news +
+AI), fills in the SE talking points, checks today's calendar read-only, and re-runs `inbox` so the
+Daily note links the briefing. Desktop tasks run while the Claude app is open; a run missed while the
+app was closed runs on next launch. Manage it in the app's scheduled tasks list (pause, Run now,
+edit). Without Claude, `npm run briefing` still builds everything except the talking points.
+
 ## Manage it (PowerShell)
 
 ```powershell

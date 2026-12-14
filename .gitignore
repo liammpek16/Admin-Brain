@@ -21,3 +21,7 @@ vault/.trash/
 
 # Personal, volatile Claude usage-limit reset times (keep the .example, ignore the real one)
 vault/State/claude-usage.json
+
+# Daily briefings hold job-hunt details (interviews, rejections): local to this PC only
+vault/Briefings/
+vault/State/briefing-seen.json

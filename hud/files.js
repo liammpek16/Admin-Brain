@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 // key -> vault sub-folder. People notes stay on this PC (vault/People/ is in .git/info/exclude).
-export const FOLDERS = { People: 'People', Research: 'Research', Inbox: 'Inbox' };
+export const FOLDERS = { People: 'People', Research: 'Research', Inbox: 'Inbox', Briefings: 'Briefings' };
 
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9 _.,'()&-]{0,79}$/;
 const MAX_BODY = 512 * 1024;

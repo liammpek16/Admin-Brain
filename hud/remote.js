@@ -32,6 +32,8 @@ export const REMOTE_ALLOWED = new Set([
   'GET /api/files',
   'GET /api/file',
   'POST /api/file',
+  'GET /api/briefing/settings',
+  'POST /api/briefing/settings',
   'POST /api/project/add-goal',
   'POST /api/project/edit-goal',
   'POST /api/project/goal-description',
