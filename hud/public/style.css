@@ -310,7 +310,7 @@ li { margin: 5px 0; }
   .topline { flex-wrap: wrap; gap: 8px; }
   .hero .reactor { display: none; }
   #goals-board, .loop-active { grid-template-columns: minmax(0, 1fr); }
-  .panel { min-width: 0; overflow-wrap: anywhere; }
+  .panel { min-width: 0; overflow-wrap: break-word; padding: 14px 12px 16px; }
   pre.log { white-space: pre-wrap; }
   .proj-head { display: none; }
   .proj-row { grid-template-columns: 1fr 1fr; row-gap: 4px; }
@@ -371,4 +371,21 @@ h2, .subtitle, .btn, .pill, .proj-head, .meta, .live, .glance-nums span, .pair-c
   .file-back { display: inline-block; }
   .files-items { max-height: none; }
   .file-body { min-height: 60vh; font-size: 16px; }
+}
+
+/* ---- phone: goal cards and project rows use the full width; words never split mid-word ---- */
+@media (max-width: 600px) {
+  .goal-group { padding: 8px 8px; }
+  .goal { gap: 6px; padding: 6px 0; }
+  .gtext { flex: 1 1 calc(100% - 40px); min-width: 0; font-family: var(--font-head); font-size: 15px; line-height: 1.35; }
+  /* no hover on touch: show the small edit buttons in their own row under the text */
+  .goal .goal-edit, .goal .goal-kind, .goal .goal-del { opacity: 0.75; font-size: 13px; padding: 4px 9px; }
+  .goal .goal-edit:first-of-type { margin-left: 26px; }
+  .gmeta { flex: 1 0 100%; white-space: normal; padding-left: 26px; font-size: 11px; }
+  .gdesc, .goal-desc-input { padding-left: 26px; margin-left: 0; overflow-wrap: break-word; }
+  .goal-run, .goal-edit, .goal-kind, .goal-del { margin-left: 0; }
+  .goal .goal-run { margin-left: 26px; }
+  .goal .goal-run ~ .goal-edit:first-of-type { margin-left: 0; }
+  .proj-row .next { font-family: var(--font-head); font-size: 14px; line-height: 1.35; }
+  #attention-list li, #focus-list li, .summary { font-family: var(--font-head); font-size: 14px; line-height: 1.4; }
 }
