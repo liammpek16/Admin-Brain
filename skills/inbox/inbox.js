@@ -2,7 +2,9 @@
 // vault/Daily/<date>.md (type: daily). No LLM, no network, $0.
 
 import { getProjects, needsAttention, healthCounts, today } from '../vault/vault.js';
-import { readFolder, upsertNote, isMain } from '../../adapters/obsidian/index.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { readFolder, upsertNote, isMain, vaultPath } from '../../adapters/obsidian/index.js';
 
 /** Open inbox captures (type: inbox, status: open). */
 export function openInbox() {
@@ -53,6 +55,9 @@ export function buildDailyNote(projects, inbox, date = today()) {
     '',
     '## Needs attention',
     ...(attn.length ? attn.map((a) => `- ${a}`) : ['- none']),
+    ...(fs.existsSync(path.join(vaultPath(), 'Briefings', `${date}.md`))
+      ? ['', '## Briefing', `- [[Briefings/${date}|Today's briefing]] — job hunt, news, AI`]
+      : []),
   ].join('\n');
   return { data: { type: 'daily', date, brief_generated: new Date().toISOString().slice(0, 16) }, body };
 }

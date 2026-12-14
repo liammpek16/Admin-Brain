@@ -66,6 +66,7 @@ A read-only view over the vault:
 | Command | What it does |
 |---|---|
 | `npm run brief` | Daily standup: what's active, stale, blocked, needing attention |
+| `npm run briefing` | Daily briefing: job hunt + general news + AI news → `vault/Briefings/<date>.md` |
 | `npm run metrics` | Per-project health/recency/progress rollup |
 | `npm run trends` | Movement over time |
 | `npm run inbox` | Things needing a decision |

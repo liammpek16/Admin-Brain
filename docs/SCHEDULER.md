@@ -5,8 +5,12 @@ fresh brief is waiting each day. **Local only — no cloud agent, no API, $0.**
 
 - **Task name:** `AdminBrain-DailyBrief`
 - **When:** daily at **07:00** (runs when next available if the machine was off).
-- **What it runs:** `node tools/daily.js` → `metrics` (writes `Metrics/<date>.md`) then
-  `inbox` (writes `Daily/<date>.md` morning brief).
+- **What it runs:** `node tools/daily.js` → `metrics` (writes `Metrics/<date>.md`), then
+  `briefing` (writes `Briefings/<date>.md`: job hunt + news + AI), then `inbox` (writes the
+  `Daily/<date>.md` morning brief, which links the briefing).
+- The briefing's job-hunt section reads the Job Hunt board, which the desktop scheduled task
+  *Job hunt email sync* (07:34) updates from Gmail. Run the briefing after that task, or re-run
+  `npm run briefing` later in the morning, for the freshest rejections and invites.
 
 ## Manage it (PowerShell)
 

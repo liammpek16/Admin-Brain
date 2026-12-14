@@ -9,6 +9,7 @@ is one frontmatter parser and one set of derivation rules (`docs/DATA-CONTRACT.m
 | **vault** | The accessor: normalized projects + shared derivations (`healthCounts`, `needsAttention`, recency). Everything builds on it. | — | `npm run projects` |
 | **metrics** | Daily numeric snapshot of the portfolio. Idempotent. | `Metrics/<date>.md` | `npm run metrics` |
 | **inbox** | Morning brief: summary + top-3 focus + needs-attention. | `Daily/<date>.md` | `npm run inbox` |
+| **briefing** | Daily briefing: job hunt (interviews, rejections, prep) + general news + AI news for an SE. Reads public RSS feeds and the Job Hunt board read-only. | `Briefings/<date>.md` (git-ignored) | `npm run briefing` |
 | **trends** | Direction + % change of a metric over a window (cold-start until history builds). | `Trends/<date>-<metric>.md` | `node skills/trends/trends.js [metric]` |
 | **plan** | Scaffold a plan (goal/steps/risks) for a project. | `Plans/<slug>.md` | `node skills/plan/plan.js --goal "..."` |
 | **orchestrate** | Master-agent protocol (harness) — score feasibility, route sub-agents by complexity tier, record plan. | `Cycles/<cycle>.md` sections | `node skills/orchestrate/orchestrate.js --project "..." --plan plan.json` |
