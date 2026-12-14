@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Admin Brain" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#050b12" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icon-180.png" />
+  <title>Admin Brain · sign in</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #050b12;
+      color: #cfe9ff; font: 16px/1.4 ui-monospace, "Cascadia Code", Consolas, monospace; }
+    form { width: min(92vw, 380px); padding: 24px; border: 1px solid #1f4a6b; border-radius: 10px; background: #08131d; }
+    h1 { font-size: 15px; letter-spacing: .18em; color: #5fd4ff; margin: 0 0 6px; }
+    p { color: #7c99b3; font-size: 13px; margin: 0 0 16px; }
+    input { width: 100%; box-sizing: border-box; padding: 12px; font: inherit; font-size: 16px; color: #e6f6ff;
+      background: #02070c; border: 1px solid #1f4a6b; border-radius: 6px; }
+    button { margin-top: 12px; width: 100%; padding: 12px; font: inherit; color: #02070c; background: #5fd4ff;
+      border: 0; border-radius: 6px; font-weight: 700; letter-spacing: .1em; }
+    #msg { min-height: 1.4em; margin-top: 10px; font-size: 13px; color: #ff8a8a; }
+  </style>
+</head>
+<body>
+  <form id="f" autocomplete="off">
+    <h1>ADMIN BRAIN</h1>
+    <p>On the PC, press <b>📱 PAIR PHONE</b> in the HUD and enter the 6-digit code (or scan its QR with the camera).</p>
+    <input id="c" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="one-time-code" placeholder="6-digit code" required />
+    <button type="submit">SIGN IN</button>
+    <div id="msg" role="status" aria-live="polite"></div>
+  </form>
+  <script>
+    const msg = document.getElementById('msg');
+    async function signIn(code) {
+      msg.textContent = '';
+      try {
+        const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ code }) });
+        const j = await r.json();
+        if (j.ok) location.replace('/');
+        else msg.textContent = j.output || 'Sign-in failed.';
+      } catch { msg.textContent = 'Could not reach the Admin Brain. Is the PC on and Tailscale connected?'; }
+    }
+    document.getElementById('f').addEventListener('submit', (e) => {
+      e.preventDefault();
+      signIn(document.getElementById('c').value);
+    });
+    // Opened from the QR: the code is in the #fragment (never sent to the server or logged).
+    // Read it, wipe it from the address bar, sign in.
+    const m = location.hash.match(/code=(\d{6})/);
+    if (m) { history.replaceState(null, '', location.pathname); signIn(m[1]); }
+  </script>
+</body>
+</html>

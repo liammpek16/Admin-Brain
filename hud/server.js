@@ -1,6 +1,7 @@
 // Admin Brain HUD — tiny local gap-filler over the vault. Zero new deps (Node http).
 // Reuses the existing skills for synthesis and SPAWNS them for the action deck.
 // Bound to 127.0.0.1 only; runnable skills are a fixed allowlist (no arbitrary commands).
+// A second 127.0.0.1 listener serves the phone through Tailscale, behind a token (hud/remote.js).
 
 import http from 'node:http';
 import https from 'node:https';
@@ -14,12 +15,17 @@ import { openInbox, focusToday, summaryParagraph } from '../skills/inbox/inbox.j
 import { trend } from '../skills/trends/trends.js';
 import { normalizeUsage, readUsageResets } from '../skills/usage/usage.js';
 import { readFolder, readNote, upsertNote, vaultPath } from '../adapters/obsidian/index.js';
+import { readToken, ensureToken, checkToken, isSignedIn, sessionCookie, isAllowedRemote, makeLoginLimiter, makePairing, COOKIE } from './remote.js';
+import QRCode from 'qrcode';
+import { FOLDERS, listFiles, readFile, saveFile, FilesError } from './files.js';
+import { execFile } from 'node:child_process';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const PUBLIC = path.join(__dirname, 'public');
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.ADMIN_BRAIN_HUD_PORT) || 4173;
+const REMOTE_PORT = Number(process.env.ADMIN_BRAIN_REMOTE_PORT) || 4174;
 
 // Fixed allowlist — the ONLY things the deck can execute.
 const RUNNABLE = {
@@ -29,7 +35,10 @@ const RUNNABLE = {
   brief: 'brief.js',
 };
 
-const MIME = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json' };
+const MIME = {
+  '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json',
+  '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2',
+};
 
 function sendJson(res, code, obj) {
   const body = JSON.stringify(obj);
@@ -279,9 +288,127 @@ function serveStatic(req, res) {
   fs.createReadStream(file).pipe(res);
 }
 
-const server = http.createServer(async (req, res) => {
+// ---- Phone access (second listener; see hud/remote.js + docs/PHONE.md) ----
+// Files the phone may load before signing in: the sign-in page and the home-screen icon/manifest.
+const REMOTE_PUBLIC = new Set(['/login.html', '/manifest.webmanifest', '/icon-180.png', '/icon-512.png']);
+const loginLimiter = makeLoginLimiter();
+const pairing = makePairing();
+
+// The PC's private Tailscale address (MagicDNS name), e.g. liamspc.tailXXXX.ts.net. Override with
+// ADMIN_BRAIN_PHONE_HOST if Tailscale lives elsewhere. Resolves null if Tailscale isn't signed in.
+function tailscaleHost() {
+  if (process.env.ADMIN_BRAIN_PHONE_HOST) return Promise.resolve(process.env.ADMIN_BRAIN_PHONE_HOST);
+  const exe = process.env.ADMIN_BRAIN_TAILSCALE ||
+    (process.platform === 'win32' ? 'C:\\Program Files\\Tailscale\\tailscale.exe' : 'tailscale');
+  return new Promise((resolve) => {
+    execFile(exe, ['status', '--json'], { timeout: 5000, windowsHide: true }, (err, stdout) => {
+      if (err) return resolve(null);
+      try {
+        const j = JSON.parse(stdout);
+        const name = j && j.BackendState === 'Running' && j.Self && String(j.Self.DNSName || '').replace(/\.$/, '');
+        resolve(name || null);
+      } catch { resolve(null); }
+    });
+  });
+}
+
+// Desktop-only: make a fresh pairing code + QR. Creates the token and starts the phone listener on
+// first use, so phone access turns on the first time you pair from the PC.
+async function createPairing() {
+  ensureToken();
+  startRemote();
+  const host = await tailscaleHost();
+  const { code, expiresAt } = pairing.create();
+  const url = host ? `https://${host}/login.html#code=${code}` : null;
+  const svg = url ? await QRCode.toString(url, { type: 'svg', margin: 1, color: { dark: '#000000', light: '#ffffff' } }) : null;
+  return {
+    ok: true, code, expiresAt, url, svg, host,
+    output: host ? 'Scan the QR with your iPhone camera.' : 'Tailscale is not signed in on this PC, so there is no phone address yet. The code still works once it is.',
+  };
+}
+
+function serveFile(res, name, code = 200) {
+  const file = path.join(PUBLIC, name);
+  res.writeHead(code, { 'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream' });
+  fs.createReadStream(file).pipe(res);
+}
+
+// Returns true if it fully handled the request (sign-in, refusal), false to continue routing.
+async function remoteGate(req, res, url) {
+  res.setHeader('x-frame-options', 'DENY');
+  res.setHeader('referrer-policy', 'no-referrer');
+  res.setHeader('x-content-type-options', 'nosniff');
+  const token = readToken();
+  if (!token) { sendJson(res, 503, { ok: false, output: 'Phone access is off: no token file. Run  npm run hud:token  on the PC.' }); return true; }
+
+  if (req.method === 'POST' && url.pathname === '/api/login') {
+    if (loginLimiter.locked()) { sendJson(res, 429, { ok: false, output: 'Too many wrong tokens. Try again in 15 minutes.' }); return true; }
+    let body = {};
+    try { body = JSON.parse((await readBody(req)) || '{}') || {}; } catch {}
+    const good = body.code != null ? pairing.consume(String(body.code)) : checkToken(String(body.token || ''), token);
+    if (!good) {
+      loginLimiter.fail();
+      sendJson(res, 401, { ok: false, output: body.code != null ? 'That code is wrong or expired. Press PAIR PHONE on the PC for a new one.' : 'Wrong token.' });
+      return true;
+    }
+    loginLimiter.reset();
+    res.setHeader('set-cookie', sessionCookie(token));
+    sendJson(res, 200, { ok: true, output: 'Signed in.' });
+    return true;
+  }
+
+  if (!isSignedIn(req, token)) {
+    if (url.pathname.startsWith('/api/')) sendJson(res, 401, { ok: false, output: 'Sign in first.' });
+    else if (req.method === 'GET' && REMOTE_PUBLIC.has(url.pathname)) serveStatic(req, res);
+    else serveFile(res, 'login.html');
+    return true;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/logout') {
+    res.setHeader('set-cookie', `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`);
+    sendJson(res, 200, { ok: true, output: 'Signed out.' });
+    return true;
+  }
+  if (url.pathname.startsWith('/api/')) {
+    if (!isAllowedRemote(req.method, url.pathname)) {
+      sendJson(res, 403, { ok: false, output: 'Not available from the phone. Use the HUD on the PC for this.' });
+      return true;
+    }
+    if (req.method === 'POST' && !String(req.headers['content-type'] || '').startsWith('application/json')) {
+      sendJson(res, 415, { ok: false, output: 'JSON only.' });
+      return true;
+    }
+    res.setHeader('cache-control', 'no-store');
+  }
+  return false;
+}
+
+const handle = (remote) => async (req, res) => {
   try {
-    const url = new URL(req.url, `http://${HOST}:${PORT}`);
+    const url = new URL(req.url, `http://${HOST}`);
+    if (remote && await remoteGate(req, res, url)) return;
+    if (req.method === 'GET' && url.pathname === '/api/whoami') return sendJson(res, 200, { remote });
+    // Desktop only (not in the phone allowlist): a fresh pairing code + QR for the phone.
+    if (req.method === 'POST' && url.pathname === '/api/pair') return sendJson(res, 200, await createPairing());
+    // Files tab: fixed vault folders only (hud/files.js validates folder + name).
+    if (url.pathname === '/api/files' || url.pathname === '/api/file') {
+      try {
+        const v = vaultPath();
+        if (req.method === 'GET' && url.pathname === '/api/files') {
+          const folder = url.searchParams.get('folder') || 'People';
+          return sendJson(res, 200, { folders: Object.keys(FOLDERS), folder, files: listFiles(v, folder) });
+        }
+        if (req.method === 'GET' && url.pathname === '/api/file')
+          return sendJson(res, 200, readFile(v, url.searchParams.get('folder'), url.searchParams.get('name')));
+        if (req.method === 'POST' && url.pathname === '/api/file') {
+          const b = JSON.parse((await readBody(req)) || '{}');
+          return sendJson(res, 200, saveFile(v, b.folder, b.name, { body: b.body, create: !!b.create, baseMtime: b.baseMtime, date: today() }));
+        }
+      } catch (e) {
+        if (e instanceof FilesError) return sendJson(res, e.code, { error: e.message });
+        throw e;
+      }
+    }
     if (req.method === 'GET' && url.pathname === '/api/overview') return sendJson(res, 200, await overview());
     if (req.method === 'GET' && url.pathname === '/api/trends')
       return sendJson(res, 200, trendSeries(url.searchParams.get('metric') || 'projects_active'));
@@ -400,7 +527,26 @@ const server = http.createServer(async (req, res) => {
   } catch (e) {
     sendJson(res, 500, { error: String((e && e.message) || e) });
   }
-});
+};
+
+const server = http.createServer(handle(false));
+
+// Phone listener: only when a token exists (or on the first PAIR PHONE), and only on 127.0.0.1 —
+// Tailscale serve forwards to it.
+let remoteServer = null;
+function startRemote() {
+  if (remoteServer || !readToken()) return;
+  remoteServer = http.createServer(handle(true));
+  remoteServer.on('error', (err) => {
+    console.error(`Phone listener not started on ${HOST}:${REMOTE_PORT}: ${err && err.message ? err.message : err}`);
+    remoteServer = null;
+  });
+  remoteServer.listen(REMOTE_PORT, HOST, () => {
+    console.log(`Phone access   → http://${HOST}:${REMOTE_PORT}  (reach it via Tailscale serve; pair with PAIR PHONE in the HUD)`);
+  });
+}
+if (readToken()) startRemote();
+else console.log('Phone access off. Press PAIR PHONE in the HUD to turn it on.');
 
 // Fail friendly instead of throwing an unhandled 'error' with a stack trace.
 server.on('error', (err) => {

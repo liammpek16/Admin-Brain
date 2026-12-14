@@ -17,10 +17,12 @@
     "orchestrate": "node skills/orchestrate/orchestrate.js",
     "implement": "node skills/implement/implement.js",
     "verify": "node skills/verify/verify.js",
-    "hud": "node hud/server.js"
+    "hud": "node hud/server.js",
+    "hud:token": "node hud/token.js"
   },
   "dependencies": {
     "gray-matter": "^4.0.3",
+    "qrcode": "^1.5.4",
     "simple-git": "^3.27.0"
   }
 }
