@@ -27,24 +27,31 @@
 <body>
   <form id="f" autocomplete="off">
     <h1>ADMIN BRAIN</h1>
-    <p>Enter your phone-access token. Get it on the PC with <code>npm run hud:token</code>.</p>
-    <input id="t" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="token" required />
+    <p>On the PC, press <b>📱 PAIR PHONE</b> in the HUD and enter the 6-digit code (or scan its QR with the camera).</p>
+    <input id="c" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="one-time-code" placeholder="6-digit code" required />
     <button type="submit">SIGN IN</button>
     <div id="msg" role="status" aria-live="polite"></div>
   </form>
   <script>
-    document.getElementById('f').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const msg = document.getElementById('msg');
+    const msg = document.getElementById('msg');
+    async function signIn(code) {
       msg.textContent = '';
       try {
         const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ token: document.getElementById('t').value }) });
+          body: JSON.stringify({ code }) });
         const j = await r.json();
         if (j.ok) location.replace('/');
         else msg.textContent = j.output || 'Sign-in failed.';
       } catch { msg.textContent = 'Could not reach the Admin Brain. Is the PC on and Tailscale connected?'; }
+    }
+    document.getElementById('f').addEventListener('submit', (e) => {
+      e.preventDefault();
+      signIn(document.getElementById('c').value);
     });
+    // Opened from the QR: the code is in the #fragment (never sent to the server or logged).
+    // Read it, wipe it from the address bar, sign in.
+    const m = location.hash.match(/code=(\d{6})/);
+    if (m) { history.replaceState(null, '', location.pathname); signIn(m[1]); }
   </script>
 </body>
 </html>

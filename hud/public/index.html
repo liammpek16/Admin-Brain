@@ -23,7 +23,17 @@
       <button id="tts-btn" class="btn" title="Speak today's agenda (Jarvis audio briefing)">🔊 AGENDA</button>
       <span class="voice-status dim" id="tts-status"></span>
       <span class="meta" id="meta">initialising…</span>
+      <button id="pair-btn" class="btn" title="Sign in your phone (QR + 6-digit code, expires in 5 minutes)">📱 PAIR PHONE</button>
       <button id="refresh" class="btn">↻ SYNC</button>
+    </div>
+    <div id="pair-modal" class="pair-modal" hidden>
+      <div class="pair-card" role="dialog" aria-label="Pair your phone">
+        <h2>PAIR PHONE</h2>
+        <div id="pair-qr" class="pair-qr"></div>
+        <div id="pair-code" class="pair-code"></div>
+        <p id="pair-note" class="dim"></p>
+        <button id="pair-close" class="btn" type="button">Close</button>
+      </div>
     </div>
     <div class="hero">
       <div class="reactor" aria-hidden="true">

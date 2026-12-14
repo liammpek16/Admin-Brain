@@ -70,3 +70,23 @@ test('login limiter: locks after 5 failures, unlocks after the window', () => {
   now = 1001;
   assert.equal(lim.locked(), false);
 });
+
+test('pairing: 6 digits, expires, max 3 uses, replaced by a new code, never in the phone allowlist', async () => {
+  const { makePairing } = await import('../hud/remote.js');
+  let now = 0;
+  const p = makePairing({ ttlMs: 1000, maxUses: 3, now: () => now });
+  assert.equal(p.consume('000000'), false); // nothing issued yet
+  const { code } = p.create();
+  assert.match(code, /^\d{6}$/);
+  assert.equal(p.consume('12345'), false);
+  assert.equal(p.consume(`${code.slice(0, 3)} ${code.slice(3)}`), true); // spaces tolerated
+  assert.equal(p.consume(code), true);
+  assert.equal(p.consume(code), true);
+  assert.equal(p.consume(code), false); // 4th use refused
+  const second = p.create().code;
+  now = 1001;
+  assert.equal(p.consume(second), false); // expired
+  const a = p.create().code; const b = p.create().code;
+  if (a !== b) assert.equal(p.consume(a), false); // the newer code replaces the older one
+  assert.equal(isAllowedRemote('POST', '/api/pair'), false);
+});

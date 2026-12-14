@@ -94,6 +94,29 @@ export function sessionCookie(token) {
   return `${COOKIE}=${sessionValue(token)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${COOKIE_MAX_AGE}`;
 }
 
+// ---- pairing: a short code shown on the PC (as digits + QR), so the token is never typed ----
+// 6 digits, valid 5 minutes, usable up to 3 times inside that window (Safari, then the home-screen
+// app, which keeps its own cookies on iOS). A new code replaces the old one. Wrong codes count
+// against the same login limiter as wrong tokens.
+export function makePairing({ ttlMs = 5 * 60 * 1000, maxUses = 3, now = () => Date.now() } = {}) {
+  let current = null; // { code, expires, uses }
+  return {
+    create() {
+      const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+      current = { code, expires: now() + ttlMs, uses: 0 };
+      return { code, expiresAt: current.expires };
+    },
+    consume(candidate) {
+      const c = String(candidate || '').replace(/\D/g, '');
+      if (!current || now() > current.expires || c.length !== 6 || !safeEqual(c, current.code)) return false;
+      current.uses += 1;
+      if (current.uses >= maxUses) current = null;
+      return true;
+    },
+    active() { return !!current && now() <= current.expires; },
+  };
+}
+
 // ---- brute-force guard: 5 wrong tokens in 15 min → sign-in locked for 15 min ----
 export function makeLoginLimiter({ max = 5, windowMs = 15 * 60 * 1000, now = () => Date.now() } = {}) {
   let fails = [];

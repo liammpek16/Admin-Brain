@@ -16,9 +16,11 @@ Desktop browser  ─────────────────────
 
 - **Nothing is opened to the internet or your home Wi-Fi.** Both listeners are bound to 127.0.0.1;
   the only way in from outside the PC is Tailscale, which only your signed-in devices can use.
-- **Sign-in:** the phone listener needs a secret token (kept in `hud/remote-token.local`, never
-  committed). You enter it once; the phone then keeps a sign-in cookie for 90 days. Five wrong tries
-  lock sign-in for 15 minutes. Rotating the token signs every device out.
+- **Sign-in (pairing):** press **📱 PAIR PHONE** in the desktop HUD. It shows a QR and a 6-digit code,
+  valid 5 minutes, usable 3 times, replaced by the next press. The QR holds only the private address and
+  that code — never the secret token (kept in `hud/remote-token.local`, never committed, created on the
+  first pairing). The phone then keeps a sign-in cookie for 90 days. Five wrong codes lock sign-in for 15
+  minutes. Rotating the token (`npm run hud:token -- --rotate`) signs every device out.
 - **What the phone can do:** view everything, and add, edit, reword, reclassify and reorder goals.
 - **PC only:** the command deck, the feature loop (select/approve/run), launching webapps, creating
   projects, changing project health/priority, and deleting goals. The server refuses these from the
@@ -31,12 +33,7 @@ Desktop browser  ─────────────────────
 1. Install Tailscale from https://tailscale.com/download and sign in (use an account with two-step
    sign-in turned on — that login is the key to your network).
 2. In the Tailscale admin console → **DNS**: turn on **MagicDNS** and **HTTPS Certificates**.
-3. Create the phone token (prints it):
-   ```powershell
-   npm run hud:token
-   ```
-4. Start (or restart) the HUD: `npm run hud`. It prints both addresses; the second line should read
-   `Phone access → http://127.0.0.1:4174`.
+3. Start (or restart) the HUD: `npm run hud`.
 5. Give the phone listener a private HTTPS address:
    ```powershell
    tailscale serve --bg 4174
@@ -54,8 +51,9 @@ Desktop browser  ─────────────────────
 
 ### On the iPhone
 1. Install Tailscale from the App Store; sign in with the same account; leave it connected.
-2. Open the `https://<pc-name>.<your-tailnet>.ts.net` address in **Safari**, paste the token, sign in.
-3. Share → **Add to Home Screen**.
+2. In the desktop HUD press **📱 PAIR PHONE**; scan the QR with the iPhone camera → Safari signs in.
+3. Share → **Add to Home Screen**. Open the new icon and type the same 6-digit code once (iOS gives
+   home-screen apps their own sign-in, separate from Safari). Press PAIR again if the code expired.
 
 ### Check it's private
 - Wi-Fi off (cellular only): the app opens. ✓
@@ -63,6 +61,6 @@ Desktop browser  ─────────────────────
 - From the phone, the command deck and Run/Approve buttons are hidden. ✓
 
 ## Turning it off
-- Phone access off: delete `hud/remote-token.local` and restart the HUD (no token → no phone listener).
+- Phone access off: delete `hud/remote-token.local` and restart the HUD (no token → no phone listener until you pair again).
 - Remove the address: `tailscale serve --https=443 off` (or `tailscale serve reset`).
 - Sign every device out: `npm run hud:token -- --rotate`, then restart the HUD.

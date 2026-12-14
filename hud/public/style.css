@@ -316,3 +316,11 @@ body.remote #new-project, body.remote #project-create-form, body.remote .loop-ne
 body.remote .loop-act, body.remote .goal-run, body.remote .goal-del, body.remote .webapp-btn,
 body.remote .deck, body.remote #voice-btn, body.remote #voice-status { display: none !important; }
 body.remote select.edit { pointer-events: none; opacity: 0.75; }
+
+/* ---- pair-phone modal ---- */
+.pair-modal { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(1, 4, 10, 0.82); }
+.pair-modal[hidden] { display: none; }
+.pair-card { width: min(92vw, 360px); padding: 20px; text-align: center; background: #08131d; border: 1px solid var(--edge); border-radius: 10px; }
+.pair-qr svg { width: 240px; height: 240px; background: #fff; padding: 8px; border-radius: 6px; }
+.pair-code { font-size: 34px; letter-spacing: 6px; color: var(--cyan); margin: 10px 0 4px; }
+body.remote #pair-btn { display: none !important; }

@@ -15,7 +15,9 @@ import { openInbox, focusToday, summaryParagraph } from '../skills/inbox/inbox.j
 import { trend } from '../skills/trends/trends.js';
 import { normalizeUsage, readUsageResets } from '../skills/usage/usage.js';
 import { readFolder, readNote, upsertNote, vaultPath } from '../adapters/obsidian/index.js';
-import { readToken, checkToken, isSignedIn, sessionCookie, isAllowedRemote, makeLoginLimiter, COOKIE } from './remote.js';
+import { readToken, ensureToken, checkToken, isSignedIn, sessionCookie, isAllowedRemote, makeLoginLimiter, makePairing, COOKIE } from './remote.js';
+import QRCode from 'qrcode';
+import { execFile } from 'node:child_process';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -289,6 +291,40 @@ function serveStatic(req, res) {
 // Files the phone may load before signing in: the sign-in page and the home-screen icon/manifest.
 const REMOTE_PUBLIC = new Set(['/login.html', '/manifest.webmanifest', '/icon-180.png', '/icon-512.png']);
 const loginLimiter = makeLoginLimiter();
+const pairing = makePairing();
+
+// The PC's private Tailscale address (MagicDNS name), e.g. liamspc.tailXXXX.ts.net. Override with
+// ADMIN_BRAIN_PHONE_HOST if Tailscale lives elsewhere. Resolves null if Tailscale isn't signed in.
+function tailscaleHost() {
+  if (process.env.ADMIN_BRAIN_PHONE_HOST) return Promise.resolve(process.env.ADMIN_BRAIN_PHONE_HOST);
+  const exe = process.env.ADMIN_BRAIN_TAILSCALE ||
+    (process.platform === 'win32' ? 'C:\\Program Files\\Tailscale\\tailscale.exe' : 'tailscale');
+  return new Promise((resolve) => {
+    execFile(exe, ['status', '--json'], { timeout: 5000, windowsHide: true }, (err, stdout) => {
+      if (err) return resolve(null);
+      try {
+        const j = JSON.parse(stdout);
+        const name = j && j.BackendState === 'Running' && j.Self && String(j.Self.DNSName || '').replace(/\.$/, '');
+        resolve(name || null);
+      } catch { resolve(null); }
+    });
+  });
+}
+
+// Desktop-only: make a fresh pairing code + QR. Creates the token and starts the phone listener on
+// first use, so phone access turns on the first time you pair from the PC.
+async function createPairing() {
+  ensureToken();
+  startRemote();
+  const host = await tailscaleHost();
+  const { code, expiresAt } = pairing.create();
+  const url = host ? `https://${host}/login.html#code=${code}` : null;
+  const svg = url ? await QRCode.toString(url, { type: 'svg', margin: 1, color: { dark: '#000000', light: '#ffffff' } }) : null;
+  return {
+    ok: true, code, expiresAt, url, svg, host,
+    output: host ? 'Scan the QR with your iPhone camera.' : 'Tailscale is not signed in on this PC, so there is no phone address yet. The code still works once it is.',
+  };
+}
 
 function serveFile(res, name, code = 200) {
   const file = path.join(PUBLIC, name);
@@ -306,9 +342,14 @@ async function remoteGate(req, res, url) {
 
   if (req.method === 'POST' && url.pathname === '/api/login') {
     if (loginLimiter.locked()) { sendJson(res, 429, { ok: false, output: 'Too many wrong tokens. Try again in 15 minutes.' }); return true; }
-    let candidate = '';
-    try { candidate = String(JSON.parse((await readBody(req)) || '{}').token || ''); } catch {}
-    if (!checkToken(candidate, token)) { loginLimiter.fail(); sendJson(res, 401, { ok: false, output: 'Wrong token.' }); return true; }
+    let body = {};
+    try { body = JSON.parse((await readBody(req)) || '{}') || {}; } catch {}
+    const good = body.code != null ? pairing.consume(String(body.code)) : checkToken(String(body.token || ''), token);
+    if (!good) {
+      loginLimiter.fail();
+      sendJson(res, 401, { ok: false, output: body.code != null ? 'That code is wrong or expired. Press PAIR PHONE on the PC for a new one.' : 'Wrong token.' });
+      return true;
+    }
     loginLimiter.reset();
     res.setHeader('set-cookie', sessionCookie(token));
     sendJson(res, 200, { ok: true, output: 'Signed in.' });
@@ -346,6 +387,8 @@ const handle = (remote) => async (req, res) => {
     const url = new URL(req.url, `http://${HOST}`);
     if (remote && await remoteGate(req, res, url)) return;
     if (req.method === 'GET' && url.pathname === '/api/whoami') return sendJson(res, 200, { remote });
+    // Desktop only (not in the phone allowlist): a fresh pairing code + QR for the phone.
+    if (req.method === 'POST' && url.pathname === '/api/pair') return sendJson(res, 200, await createPairing());
     if (req.method === 'GET' && url.pathname === '/api/overview') return sendJson(res, 200, await overview());
     if (req.method === 'GET' && url.pathname === '/api/trends')
       return sendJson(res, 200, trendSeries(url.searchParams.get('metric') || 'projects_active'));
@@ -468,18 +511,22 @@ const handle = (remote) => async (req, res) => {
 
 const server = http.createServer(handle(false));
 
-// Phone listener: only when a token exists, and only on 127.0.0.1 (Tailscale serve forwards to it).
-if (readToken()) {
-  const remoteServer = http.createServer(handle(true));
+// Phone listener: only when a token exists (or on the first PAIR PHONE), and only on 127.0.0.1 —
+// Tailscale serve forwards to it.
+let remoteServer = null;
+function startRemote() {
+  if (remoteServer || !readToken()) return;
+  remoteServer = http.createServer(handle(true));
   remoteServer.on('error', (err) => {
     console.error(`Phone listener not started on ${HOST}:${REMOTE_PORT}: ${err && err.message ? err.message : err}`);
+    remoteServer = null;
   });
   remoteServer.listen(REMOTE_PORT, HOST, () => {
-    console.log(`Phone access   → http://${HOST}:${REMOTE_PORT}  (reach it via Tailscale serve; token sign-in required)`);
+    console.log(`Phone access   → http://${HOST}:${REMOTE_PORT}  (reach it via Tailscale serve; pair with PAIR PHONE in the HUD)`);
   });
-} else {
-  console.log('Phone access off (no hud/remote-token.local). Run  npm run hud:token  to turn it on.');
 }
+if (readToken()) startRemote();
+else console.log('Phone access off. Press PAIR PHONE in the HUD to turn it on.');
 
 // Fail friendly instead of throwing an unhandled 'error' with a stack trace.
 server.on('error', (err) => {

@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "gray-matter": "^4.0.3",
+    "qrcode": "^1.5.4",
     "simple-git": "^3.27.0"
   }
 }
