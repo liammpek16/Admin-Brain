@@ -17,6 +17,7 @@ import { normalizeUsage, readUsageResets } from '../skills/usage/usage.js';
 import { readFolder, readNote, upsertNote, vaultPath } from '../adapters/obsidian/index.js';
 import { readToken, ensureToken, checkToken, isSignedIn, sessionCookie, isAllowedRemote, makeLoginLimiter, makePairing, COOKIE } from './remote.js';
 import QRCode from 'qrcode';
+import { FOLDERS, listFiles, readFile, saveFile, FilesError } from './files.js';
 import { execFile } from 'node:child_process';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -389,6 +390,25 @@ const handle = (remote) => async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/whoami') return sendJson(res, 200, { remote });
     // Desktop only (not in the phone allowlist): a fresh pairing code + QR for the phone.
     if (req.method === 'POST' && url.pathname === '/api/pair') return sendJson(res, 200, await createPairing());
+    // Files tab: fixed vault folders only (hud/files.js validates folder + name).
+    if (url.pathname === '/api/files' || url.pathname === '/api/file') {
+      try {
+        const v = vaultPath();
+        if (req.method === 'GET' && url.pathname === '/api/files') {
+          const folder = url.searchParams.get('folder') || 'People';
+          return sendJson(res, 200, { folders: Object.keys(FOLDERS), folder, files: listFiles(v, folder) });
+        }
+        if (req.method === 'GET' && url.pathname === '/api/file')
+          return sendJson(res, 200, readFile(v, url.searchParams.get('folder'), url.searchParams.get('name')));
+        if (req.method === 'POST' && url.pathname === '/api/file') {
+          const b = JSON.parse((await readBody(req)) || '{}');
+          return sendJson(res, 200, saveFile(v, b.folder, b.name, { body: b.body, create: !!b.create, baseMtime: b.baseMtime, date: today() }));
+        }
+      } catch (e) {
+        if (e instanceof FilesError) return sendJson(res, e.code, { error: e.message });
+        throw e;
+      }
+    }
     if (req.method === 'GET' && url.pathname === '/api/overview') return sendJson(res, 200, await overview());
     if (req.method === 'GET' && url.pathname === '/api/trends')
       return sendJson(res, 200, trendSeries(url.searchParams.get('metric') || 'projects_active'));

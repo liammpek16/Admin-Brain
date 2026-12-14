@@ -48,7 +48,12 @@
     </div>
   </header>
 
-  <main class="grid">
+  <nav class="tabs" role="tablist">
+    <button class="tab active" role="tab" data-view="projects" aria-selected="true">PROJECTS</button>
+    <button class="tab" role="tab" data-view="files" aria-selected="false">FILES</button>
+  </nav>
+
+  <main class="grid view" id="view-projects">
     <section class="panel" data-tag="SYS.01"><h2>PORTFOLIO</h2>
       <div class="glance-nums" id="glance-nums"></div>
       <div class="health" id="glance-health"></div>
@@ -78,57 +83,32 @@
       </form>
     </section>
 
-    <section class="panel wide loop" data-tag="LOOP"><h2>FEATURE LOOP <span class="dim" id="loop-sub"></span></h2>
-      <div class="loop-new">
-        <select id="loop-target" class="sel"></select>
-        <button id="loop-select" class="btn">▸ SELECT NEXT TASK</button>
-        <span class="dim loop-hint">runs ① SELECT → writes a cycle awaiting your approval · <span class="pill claude mini">⤳ Claude</span> = reasoning stage, handed to the orchestrator</span>
-      </div>
-      <div id="loop-active" class="loop-active"><p class="dim">…</p></div>
-      <details class="loop-history"><summary>completed cycles</summary>
-        <div id="cycles-list"></div>
-      </details>
-      <pre class="log" id="loop-log">> feature loop idle…</pre>
-    </section>
-
     <section class="panel wide goals" data-tag="ROADMAP"><h2>PROJECT GOALS <span class="dim" id="goals-sub"></span>
         <span class="dim goals-note">manual alternative to auto-select — run any goal through the loop</span>
       </h2>
       <div id="goals-board"><p class="dim">…</p></div>
+      <pre class="log" id="loop-log">> ready.</pre>
     </section>
 
-    <section class="panel" data-tag="ANALYTICS"><h2>TRENDS
-        <select id="metric" class="sel">
-          <option value="projects_active">projects_active</option>
-          <option value="projects_planned">projects_planned</option>
-          <option value="needs_attention">needs_attention</option>
-          <option value="health_green">health_green</option>
-          <option value="avg_days_since">avg_days_since</option>
-          <option value="projects_total">projects_total</option>
-        </select>
-      </h2>
-      <svg id="spark" viewBox="0 0 300 70" preserveAspectRatio="none"></svg>
-      <p class="trend-note dim" id="trend-note"></p>
-    </section>
+  </main>
 
-    <section class="panel" data-tag="COACH"><h2>SESSIONS <span class="dim" id="sess-count"></span></h2>
-      <ul id="sessions-list"><li class="dim">…</li></ul>
+  <main class="view files-view" id="view-files" hidden>
+    <section class="panel files-list" data-tag="FILES">
+      <h2>FILES <select id="files-folder" class="sel" aria-label="Folder"></select></h2>
+      <input id="files-search" class="files-input" type="search" placeholder="Search names and notes" autocomplete="off" />
+      <form id="files-new" class="files-new">
+        <input id="files-new-name" class="files-input" placeholder="New file, e.g. Jane Smith" maxlength="80" autocomplete="off" />
+        <button class="btn" type="submit">+ NEW</button>
+      </form>
+      <ul id="files-items" class="files-items"><li class="dim">…</li></ul>
     </section>
-
-    <section class="panel" data-tag="LIMITS"><h2>USAGE LIMITS <span class="dim" id="usage-sub"></span>
-        <button id="usage-alerts" class="btn" type="button" title="Notify me in the browser when a Claude usage limit resets">🔔 alerts</button>
-      </h2>
-      <div id="usage-list"><p class="dim">…</p></div>
-    </section>
-
-    <section class="panel deck" data-tag="CMD"><h2>COMMAND DECK</h2>
-      <div class="deck-btns">
-        <button class="btn run" data-skill="select">▸ select</button>
-        <button class="btn run" data-skill="brief">▸ brief</button>
-        <button class="btn run" data-skill="metrics">▸ metrics</button>
-        <button class="btn run" data-skill="inbox">▸ inbox</button>
+    <section class="panel files-editor" data-tag="EDIT">
+      <h2><button id="file-back" class="btn file-back" type="button" aria-label="Back to file list">‹</button> <span id="file-title">Pick a file</span></h2>
+      <textarea id="file-body" class="file-body" spellcheck="true" placeholder="Choose a file on the left, or create a new one." disabled></textarea>
+      <div class="file-actions">
+        <button id="file-save" class="btn" type="button" disabled>SAVE</button>
+        <span id="file-status" class="dim" role="status" aria-live="polite"></span>
       </div>
-      <pre class="log" id="deck-log">> system idle. awaiting command…</pre>
     </section>
   </main>
 
@@ -138,5 +118,6 @@
   </footer>
   <script src="/goals-view.js"></script>
   <script src="/app.js"></script>
+  <script src="/files.js"></script>
 </body>
 </html>

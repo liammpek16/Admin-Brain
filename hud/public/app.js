@@ -33,8 +33,8 @@ async function loadOverview() {
     ? o.focus.map((f) => `<li>${esc(f)}</li>`).join('')
     : '<li class="dim">nothing queued</li>';
 
-  $('sess-count').textContent = `· ${o.sessionsThisWeek} this week`;
-  $('sessions-list').innerHTML = o.recentSessions.length
+  if ($('sess-count')) $('sess-count').textContent = `· ${o.sessionsThisWeek} this week`;
+  if ($('sessions-list')) $('sessions-list').innerHTML = o.recentSessions.length
     ? o.recentSessions.map((s) => {
         const ago = s.daysAgo === 0 ? 'today' : `${s.daysAgo}d ago`;
         return `<li>${s.date} — ${esc(s.project)}${s.player ? ` · ${esc(s.player)}` : ''} <span class="dim">(${ago})</span></li>`;
@@ -106,6 +106,7 @@ function cycleCard(c) {
 }
 
 async function loadCycles() {
+  if (!$('loop-active')) return; // Feature loop panel removed from the HUD; the loop itself still runs
   const data = await fetch('/api/cycles').then((r) => r.json());
   const active = data.active;
   const done = data.cycles.filter((c) => c.done);
@@ -380,6 +381,7 @@ async function loopPost(url, payload, running) {
 }
 
 async function loadTrend() {
+  if (!$('spark')) return; // Trends panel removed
   const metric = $('metric').value;
   const t = await fetch(`/api/trends?metric=${encodeURIComponent(metric)}`).then((r) => r.json());
   const svg = $('spark');
@@ -400,7 +402,7 @@ async function loadTrend() {
 }
 
 async function runSkill(skill, btn) {
-  const log = $('deck-log');
+  const log = $('deck-log') || $('loop-log');
   log.textContent = `▶ running ${skill}…`;
   btn.disabled = true;
   try {
@@ -448,7 +450,7 @@ $('projects-list').addEventListener('click', async (e) => {
   b.disabled = true;
   const orig = b.textContent;
   b.textContent = '⧉ opening…';
-  const log = $('deck-log');
+  const log = $('deck-log') || $('loop-log');
   log.textContent = `▶ ensuring ${b.dataset.project} webapp is up…`;
   try {
     const r = await fetch('/api/project/webapp', {
@@ -516,7 +518,7 @@ $('project-create-form').addEventListener('submit', async (e) => {
 });
 
 $('refresh').addEventListener('click', () => { loadOverview(); loadTrend(); loadCycles(); loadGoals(); loadUsage(); });
-$('metric').addEventListener('change', loadTrend);
+$('metric')?.addEventListener('change', loadTrend);
 
 // Completed-goals dropdown: persist each group's open/closed choice so a reload/poll keeps it. The
 // `toggle` event doesn't bubble, so listen in the capture phase on the board.
@@ -527,12 +529,12 @@ $('goals-board').addEventListener('toggle', (e) => {
 document.querySelectorAll('.run').forEach((b) => b.addEventListener('click', () => runSkill(b.dataset.skill, b)));
 
 // Feature loop: SELECT next task, and delegated stage/approve actions on the cycle cards.
-$('loop-select').addEventListener('click', async (e) => {
+$('loop-select')?.addEventListener('click', async (e) => {
   e.currentTarget.disabled = true;
   await loopPost('/api/loop/run', { stage: 'select', project: $('loop-target').value || '' }, 'select');
   e.currentTarget.disabled = false;
 });
-$('loop-active').addEventListener('click', async (e) => {
+$('loop-active')?.addEventListener('click', async (e) => {
   const b = e.target.closest('button.loop-act');
   if (!b) return;
   b.disabled = true;
@@ -818,6 +820,7 @@ async function loadUsage() {
   try { u = await fetch('/api/usage').then((r) => r.json()); } catch { return; }
   lastUsage = u;
   const sub = $('usage-sub'), list = $('usage-list');
+  if (!list) return; // Usage limits panel removed
   if (!u.configured) {
     if (sub) sub.textContent = '· not configured';
     if (list) list.innerHTML = `<p class="dim">No source configured. Set <code>ADMIN_BRAIN_CLAUDE_USAGE</code> to a JSON path, or add <code>vault/State/claude-usage.json</code> (see <code>claude-usage.example.json</code>).</p>`;
