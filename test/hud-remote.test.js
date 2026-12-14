@@ -11,9 +11,10 @@ import {
 const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ab-remote-')), 'token.local');
 
 test('phone allowlist: view + goal edits only', () => {
-  for (const ok of ['GET /api/overview', 'GET /api/goals', 'POST /api/project/add-goal', 'POST /api/project/reorder-goals'])
+  for (const ok of ['GET /api/overview', 'GET /api/goals', 'POST /api/project/add-goal', 'POST /api/project/reorder-goals',
+    'GET /api/briefing/settings', 'POST /api/briefing/settings'])
     assert.ok(REMOTE_ALLOWED.has(ok), ok);
-  for (const [m, p] of [['POST', '/api/run/brief'], ['POST', '/api/loop/run'], ['POST', '/api/loop/select-goal'],
+  for (const [m, p] of [['POST', '/api/run/brief'], ['POST', '/api/run/briefing'], ['POST', '/api/loop/run'], ['POST', '/api/loop/select-goal'],
     ['POST', '/api/cycle/approve'], ['POST', '/api/project/webapp'], ['POST', '/api/project/create'],
     ['POST', '/api/project/update'], ['POST', '/api/project/delete-goal'], ['GET', '/api/project/add-goal']])
     assert.equal(isAllowedRemote(m, p), false, `${m} ${p}`);

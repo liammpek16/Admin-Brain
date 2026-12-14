@@ -18,6 +18,7 @@ import { readFolder, readNote, upsertNote, vaultPath } from '../adapters/obsidia
 import { readToken, ensureToken, checkToken, isSignedIn, sessionCookie, isAllowedRemote, makeLoginLimiter, makePairing, COOKIE } from './remote.js';
 import QRCode from 'qrcode';
 import { FOLDERS, listFiles, readFile, saveFile, FilesError } from './files.js';
+import { SECTIONS as BRIEFING_SECTIONS, readSettings as readBriefingSettings, setSection as setBriefingSection } from '../skills/briefing/settings.js';
 import { execFile } from 'node:child_process';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -33,6 +34,7 @@ const RUNNABLE = {
   metrics: 'skills/metrics/metrics.js',
   inbox: 'skills/inbox/inbox.js',
   brief: 'brief.js',
+  briefing: 'skills/briefing/briefing.js',
 };
 
 const MIME = {
@@ -407,6 +409,20 @@ const handle = (remote) => async (req, res) => {
       } catch (e) {
         if (e instanceof FilesError) return sendJson(res, e.code, { error: e.message });
         throw e;
+      }
+    }
+    // Daily briefing section switches (skills/briefing/settings.js). A section that is off is not fetched.
+    if (url.pathname === '/api/briefing/settings') {
+      const v = vaultPath();
+      const view = (st) => ({ sections: BRIEFING_SECTIONS.map((x) => ({ key: x.key, label: x.label, on: st[x.key] })) });
+      if (req.method === 'GET') return sendJson(res, 200, view(readBriefingSettings(v)));
+      if (req.method === 'POST') {
+        try {
+          const { section, on } = JSON.parse((await readBody(req)) || '{}');
+          return sendJson(res, 200, view(setBriefingSection(v, section, on)));
+        } catch (e) {
+          return sendJson(res, 400, { error: e.message });
+        }
       }
     }
     if (req.method === 'GET' && url.pathname === '/api/overview') return sendJson(res, 200, await overview());

@@ -1,10 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { readSettings, setSection } from '../skills/briefing/settings.js';
 import {
   parseFeed, parseHn, topNews, tagAI, pickAI, jobHuntView, findPrep, buildBriefing, keepTalkingPoints, localDate,
 } from '../skills/briefing/briefing.js';
 
 const NOW = new Date('2026-12-14T14:00:00Z'); // 9:00 AM in New York
+const SOURCES = { news: [{ id: 'ap', name: 'AP' }], ai: [{ id: 'anthropic', name: 'Anthropic', group: 'labs' }] };
 
 const rss = (items) => `<?xml version="1.0"?><rss version="2.0"><channel><title>T</title><link>https://x</link>${items
   .map((i) => `<item><title>${i.t}</title><link>${i.l}</link><pubDate>${new Date(i.d || NOW).toUTCString()}</pubDate></item>`)
@@ -104,7 +109,7 @@ test('buildBriefing renders all three sections offline and reports failed source
     ok: 12,
     total: 13,
   });
-  const b = await buildBriefing({ now: NOW, sources: {}, fetcher, jobHuntLoader: async () => jh, sheets });
+  const b = await buildBriefing({ now: NOW, sources: SOURCES, fetcher, jobHuntLoader: async () => jh, sheets });
   assert.equal(b.date, '2026-12-14');
   assert.equal(b.data.interviews_today, 1);
   assert.deepEqual(b.data.sources_failed, ['npr']);
@@ -131,4 +136,48 @@ test('keepTalkingPoints preserves points Claude filled in earlier the same day',
 
 test('localDate uses the briefing time zone', () => {
   assert.equal(localDate(new Date('2026-12-15T03:00:00Z')), '2026-12-14');
+});
+
+test('settings: everything on by default; switches persist; bad names are refused', () => {
+  const v = fs.mkdtempSync(path.join(os.tmpdir(), 'briefing-'));
+  assert.deepEqual(readSettings(v), { jobHunt: true, news: true, ai: true });
+  setSection(v, 'job-hunt', false);
+  assert.deepEqual(readSettings(v), { jobHunt: false, news: true, ai: true });
+  setSection(v, 'jobHunt', true);
+  assert.equal(readSettings(v).jobHunt, true);
+  assert.throws(() => setSection(v, 'sports', false), /unknown section/);
+  assert.throws(() => setSection(v, 'news', 'no'), /true or false/);
+  fs.writeFileSync(path.join(v, 'State', 'briefing-settings.json'), '{not json');
+  assert.deepEqual(readSettings(v), { jobHunt: true, news: true, ai: true });
+});
+
+test('a section that is off is neither fetched nor read nor shown', async () => {
+  let asked = null;
+  const fetcher = async (s) => {
+    asked = s;
+    return { news: [{ source: 'AP', sourceId: 'ap', title: 'Earthquake in China', link: 'https://ap/1', rank: 0, published: NOW }], ai: [], failed: [], ok: 1, total: 1 };
+  };
+  let jobHuntRead = false;
+  const b = await buildBriefing({
+    now: NOW, sources: SOURCES, fetcher, sections: { jobHunt: false, news: true, ai: false },
+    jobHuntLoader: async () => { jobHuntRead = true; return jh; }, sheets,
+  });
+  assert.deepEqual(asked.ai, []);
+  assert.equal(asked.news.length, 1);
+  assert.equal(jobHuntRead, false);
+  assert.ok(!b.body.includes('## Job hunt') && !b.body.includes('## AI') && !b.body.includes('## SE talking points'));
+  assert.ok(b.body.includes('## General news'));
+  assert.match(b.body, /Off: Job hunt, AI/);
+  assert.deepEqual(b.data.sections_off, ['job-hunt', 'ai']);
+  assert.equal(b.data.interviews_today, undefined);
+});
+
+test('with only the job hunt on, no feed is fetched at all', async () => {
+  let fetched = false;
+  const b = await buildBriefing({
+    now: NOW, sources: SOURCES, fetcher: async () => { fetched = true; }, sections: { jobHunt: true, news: false, ai: false },
+    jobHuntLoader: async () => jh, sheets,
+  });
+  assert.equal(fetched, false);
+  assert.match(b.body, /## Job hunt/);
 });

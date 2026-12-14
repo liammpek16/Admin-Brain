@@ -323,7 +323,15 @@ li { margin: 5px 0; }
 /* ---- phone access: PC-only controls are hidden (the server refuses them too) ---- */
 body.remote #new-project, body.remote #project-create-form, body.remote .loop-new,
 body.remote .loop-act, body.remote .goal-run, body.remote .goal-del, body.remote .webapp-btn,
-body.remote .deck, body.remote #voice-btn, body.remote #voice-status { display: none !important; }
+body.remote .deck, body.remote #voice-btn, body.remote #voice-status, body.remote .briefing-run { display: none !important; }
+
+/* Daily briefing section switches */
+.briefing-run { margin-left: auto; font-size: 10px; padding: 2px 8px; }
+.briefing-switches { display: flex; flex-direction: column; gap: 8px; margin: 6px 0; }
+.briefing-switches label { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.briefing-switches input { accent-color: var(--cyan); width: 16px; height: 16px; cursor: pointer; }
+.briefing-switches .off { color: var(--dim); }
+.briefing-note { font-size: 11px; margin: 4px 0 0; }
 body.remote select.edit { pointer-events: none; opacity: 0.75; }
 
 /* ---- pair-phone modal ---- */

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { extractFromXml } from '@extractus/feed-extractor';
 import { upsertNote, isMain, vaultPath, listMarkdown, readNote } from '../../adapters/obsidian/index.js';
+import { SECTIONS, readSettings, setSection } from './settings.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -74,7 +75,7 @@ export function parseHn(json, source) {
 
 /** Fetch every source in parallel. A failed source is reported, never fatal. */
 export async function fetchAll(sources) {
-  const all = [...sources.news.map((s) => ({ ...s, section: 'news' })), ...sources.ai.map((s) => ({ ...s, section: 'ai' }))];
+  const all = [...(sources.news || []).map((s) => ({ ...s, section: 'news' })), ...(sources.ai || []).map((s) => ({ ...s, section: 'ai' }))];
   const results = await Promise.all(
     all.map(async (s) => {
       try {
@@ -319,23 +320,36 @@ function renderJobHunt(v, now) {
   return [...L, ''];
 }
 
-export function renderBriefing({ now = new Date(), news = [], ai = {}, jobHunt = null, failed = [], ok = 0, total = 0 }) {
+const ALL_ON = { jobHunt: true, news: true, ai: true };
+
+export function renderBriefing({ now = new Date(), news = [], ai = {}, jobHunt = null, failed = [], ok = 0, total = 0, sections = ALL_ON }) {
   const aiCount = Object.values(ai).reduce((n, a) => n + a.length, 0);
   const headlines = news.length + aiCount;
   const L = [`# Daily briefing — ${fmtLong(now)}`, ''];
   L.push(`> ${headlines} headlines · about ${Math.max(1, Math.round(headlines * 0.2))} min · ${ok}/${total} sources ok` +
-    (failed.length ? ` (failed: ${failed.map((f) => f.name).join(', ')})` : ''), '');
-  L.push(...renderJobHunt(jobHunt, now));
+    (failed.length ? ` (failed: ${failed.map((f) => f.name).join(', ')})` : ''));
+  const off = SECTIONS.filter((x) => !sections[x.key]);
+  if (off.length)
+    L.push(`> Off: ${off.map((x) => x.label).join(', ')} — turn back on in the HUD or with \`npm run briefing -- --on ${off[0].cli}\`.`);
+  L.push('');
+  if (sections.jobHunt) L.push(...renderJobHunt(jobHunt, now));
+  if (sections.news) L.push(...renderNews(news));
+  if (sections.ai) L.push(...renderAI(ai, aiCount));
+  return L.join('\n');
+}
 
-  L.push('## General news');
+function renderNews(news) {
+  const L = ['## General news'];
   if (!news.length) L.push('- (no stories — news sources unreachable)');
   news.forEach((c, i) => {
     const also = c.also.length ? ` · also ${c.also.map((a) => link(a.source, a.link)).join(', ')}` : '';
     L.push(`${i + 1}. ${link(c.lead.title, c.lead.link)} — ${c.lead.source}${also}`);
   });
-  L.push('');
+  return [...L, ''];
+}
 
-  L.push('## AI');
+function renderAI(ai, aiCount) {
+  const L = ['## AI'];
   const groups = [
     ['labs', 'From the labs'],
     ['industry', 'Industry'],
@@ -361,7 +375,7 @@ export function renderBriefing({ now = new Date(), news = [], ai = {}, jobHunt =
     L.push('');
   }
   L.push('## SE talking points', '<!-- briefing:talking-points (filled in when the briefing runs through Claude) -->', '');
-  return L.join('\n');
+  return L;
 }
 
 /** Build the whole briefing. Injected fetch/job-hunt loaders keep this testable offline. */
@@ -370,18 +384,26 @@ export async function buildBriefing({
   sources = loadSources(),
   fetcher = fetchAll,
   jobHuntLoader = loadJobHunt,
-  sheets = loadPrepSheets(),
+  sheets = null,
   seen = {},
+  sections = ALL_ON,
 } = {}) {
   const date = localDate(now);
-  const feeds = await fetcher(sources);
-  const newsItems = feeds.news.filter(recent(now, 30));
-  const news = topNews(newsItems.filter(fresh(seen, date)).length >= 5 ? newsItems.filter(fresh(seen, date)) : newsItems);
-  const ai = pickAI(feeds.ai, { now, seen, date });
-  let jh = null;
-  try { jh = await jobHuntLoader(); } catch (err) { console.error(`job hunt: ${err.message}`); }
-  const jobHunt = jobHuntView(jh, sheets, now);
-  const body = renderBriefing({ now, news, ai, jobHunt, failed: feeds.failed, ok: feeds.ok, total: feeds.total });
+  // A section that is off is never fetched or read: its sources are dropped before fetching.
+  const noFeeds = { news: [], ai: [], failed: [], ok: 0, total: 0 };
+  const wanted = { news: sections.news ? sources.news || [] : [], ai: sections.ai ? sources.ai || [] : [] };
+  const feeds = wanted.news.length || wanted.ai.length ? await fetcher(wanted) : noFeeds;
+  const newsItems = sections.news ? feeds.news.filter(recent(now, 30)) : [];
+  const freshNews = newsItems.filter(fresh(seen, date));
+  const news = sections.news ? topNews(freshNews.length >= 5 ? freshNews : newsItems) : [];
+  const ai = sections.ai ? pickAI(feeds.ai, { now, seen, date }) : {};
+  let jobHunt = null;
+  if (sections.jobHunt) {
+    let jh = null;
+    try { jh = await jobHuntLoader(); } catch (err) { console.error(`job hunt: ${err.message}`); }
+    jobHunt = jobHuntView(jh, sheets || loadPrepSheets(), now);
+  }
+  const body = renderBriefing({ now, news, ai, jobHunt, failed: feeds.failed, ok: feeds.ok, total: feeds.total, sections });
   const shown = [...news.flatMap((c) => c.items.map((i) => i.link)), ...Object.values(ai).flat().map((i) => i.link)];
   const data = {
     type: 'briefing',
@@ -390,7 +412,8 @@ export async function buildBriefing({
     sources_ok: feeds.ok,
     sources_total: feeds.total,
     ...(feeds.failed.length ? { sources_failed: feeds.failed.map((f) => f.id) } : {}),
-    interviews_today: jobHunt?.todays.length || 0,
+    ...(sections.jobHunt ? { interviews_today: jobHunt?.todays.length || 0 } : {}),
+    ...(SECTIONS.some((x) => !sections[x.key]) ? { sections_off: SECTIONS.filter((x) => !sections[x.key]).map((x) => x.cli) } : {}),
   };
   return { date, data, body, shown, failed: feeds.failed };
 }
@@ -404,10 +427,25 @@ export function keepTalkingPoints(newBody, oldBody) {
 }
 
 // CLI: write today's briefing to vault/Briefings/<date>.md
+//   --on <section> / --off <section>   switch a section (job-hunt, news, ai) and exit
+//   --settings                         show which sections are on
 if (isMain(import.meta.url)) {
+  const argv = process.argv.slice(2);
+  const flag = argv.findIndex((a) => a === '--on' || a === '--off');
+  if (flag >= 0 || argv.includes('--settings')) {
+    try {
+      if (flag >= 0) setSection(vaultPath(), argv[flag + 1], argv[flag] === '--on');
+    } catch (err) {
+      console.error(err.message);
+      process.exit(1);
+    }
+    const s = readSettings(vaultPath());
+    for (const x of SECTIONS) console.log(`${s[x.key] ? 'on ' : 'off'}  ${x.cli}`);
+    process.exit(0);
+  }
   const seenFile = path.join(vaultPath(), 'State', 'briefing-seen.json');
   const seen = loadSeen(seenFile);
-  const { date, data, body, shown, failed } = await buildBriefing({ seen });
+  const { date, data, body, shown, failed } = await buildBriefing({ seen, sections: readSettings(vaultPath()) });
   const target = path.join(vaultPath(), 'Briefings', `${date}.md`);
   const old = fs.existsSync(target) ? readNote(target).body : '';
   const file = upsertNote('Briefings', date, data, keepTalkingPoints(body, old));

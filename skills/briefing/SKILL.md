@@ -28,6 +28,17 @@ board's database read-only. It never reads or sends mail itself.
 
 Sources live in `sources.json`; edit that file to swap any of them.
 
+## Turning sections on and off
+Each section (job hunt, news, AI) has a switch, saved in `vault/State/briefing-settings.json`
+(missing = on). An off section is skipped entirely: no feed is fetched, the job-hunt board is not
+read, and the note says what is off. AI off also drops the SE talking points.
+```bash
+npm run briefing -- --off job-hunt     # e.g. once the job search is over
+npm run briefing -- --on job-hunt
+npm run briefing -- --settings         # show what is on
+```
+Or use the switches in the HUD's **BRIEFING** panel (also on the phone).
+
 ## Usage
 ```bash
 npm run briefing                  # write today's briefing
