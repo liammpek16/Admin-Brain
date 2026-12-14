@@ -1,6 +1,6 @@
 ---
 type: report
-project: Voice Claude Assistant
+project: Novak
 task: stop saying "On it" after every command; make it more conversational instead
 date: '2026-10-13'
 cycle: 2026-10-13-stop-saying-on-it-after-every-command-make-it-more-conversat

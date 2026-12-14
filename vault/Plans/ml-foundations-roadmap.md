@@ -13,7 +13,7 @@ calibrated Dota win-probability model built in both frameworks and served from t
 plus a capstone write-up for a portfolio. Boxes tick automatically when you run `learn done`.
 
 ## Steps
-- [ ] Day 1: Setup + tensors (both frameworks)
+- [x] Day 1: Setup + tensors (both frameworks)
 - [ ] Day 2: Autograd + gradient descent by hand
 - [ ] Day 3: The PyTorch training loop (Fashion-MNIST)
 - [ ] Day 4: The Keras way - fit() + custom GradientTape loop

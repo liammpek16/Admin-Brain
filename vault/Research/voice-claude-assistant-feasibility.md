@@ -1,14 +1,14 @@
 ---
 type: research
-project: Voice Claude Assistant
+project: Novak
 created: '2026-10-08'
 status: approved
 source: 'https://claude.ai/code/artifact/34af1907-cbe1-4587-8545-00af8566c700'
 ---
 
-# Voice Claude Assistant — Feasibility Study
+# Novak (Voice Claude Assistant) — Feasibility Study
 
-2026-10-08 · Project: [[voice-claude-assistant|Voice Claude Assistant]] · Roadmap: [[voice-claude-assistant-roadmap]]
+2026-10-08 · Project: [[voice-claude-assistant|Novak]] · Roadmap: [[voice-claude-assistant-roadmap]]
 
 > Saved copy of the Claude Doc (live version: see `source` above). Decisions were answered on 2026-10-08 and are recorded at the bottom.
 

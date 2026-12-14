@@ -1,6 +1,6 @@
 ---
 type: project
-name: Voice Claude Assistant
+name: Novak
 status: active
 health: green
 priority: med

@@ -1,6 +1,6 @@
 ---
 type: cycle
-project: Voice Claude Assistant
+project: Novak
 stage: verify
 status: done
 task: stop saying "On it" after every command; make it more conversational instead

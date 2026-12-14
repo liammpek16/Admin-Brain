@@ -1,6 +1,6 @@
 ---
 type: report
-project: Voice Claude Assistant
+project: Novak
 task: improve reliability of detecting my voice
 date: '2026-10-13'
 cycle: 2026-10-13-improve-reliability-of-detecting-my-voice
