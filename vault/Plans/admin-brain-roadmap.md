@@ -41,9 +41,12 @@ project from one place, capture notes without leaving it, and eventually drive i
   - _Delivered (PR pending): in every goal group, completed goals now render **below** all open ones (display-only stable sort — the roadmap file isn't rewritten on load), and a persistent **"hide completed"** toggle in the PROJECT GOALS header removes them from view while each group keeps a muted `+N done` indicator (hidden, not lost). Front-end only: a pure `goals-view.js` helper (unit-tested via a `vm` sandbox) + localStorage preference. 11/11 tests + live browser (order, hide, reload-persistence) pass._
 - [x] determine feasibility of connecting to a custom made phone app #improvement
   - _Delivered (PR pending): feasibility determined = **FEASIBLE, $0, on-ethos** (report `vault/Reports/2026-09-05-phone-app-feasibility.md`). The HUD already exposes a JSON API, so a phone client is just another consumer. Two gaps: loopback-only reach + **no auth** (safe only while `127.0.0.1`-only). Recommended cheapest/safest path: HUD-as-**PWA** + **`ADMIN_BRAIN_HUD_HOST` bind config + shared-secret token auth** (prereq — never expose loop-run/webapp-launch unauthenticated) + reach over **Tailscale** (free/private/encrypted). Rejected cloud relay (breaks $0/local-first) and public tunnels without auth. Research-only cycle (SELECT→REFINE→done); three follow-up build goals added below._
-- [ ] Make the HUD a mobile-installable PWA (manifest + service worker + responsive layout) — phone-app path #improvement
-- [ ] Add a configurable bind host + shared-secret token auth to the HUD API (prereq for phone access) — phone-app path #improvement
-- [ ] Reach the HUD from the phone over Tailscale (setup doc + smoke test) — phone-app path #improvement
+- [x] Make the HUD a mobile-installable PWA (manifest + service worker + responsive layout) — phone-app path #improvement
+  - _Done 2026-12-14: web app manifest, home-screen icons and a phone layout; added to the iPhone home screen. No service worker (not needed for that)._
+- [x] Add a configurable bind host + shared-secret token auth to the HUD API (prereq for phone access) — phone-app path #improvement
+  - _Done 2026-12-14: separate phone listener on 127.0.0.1:4174 behind a token, session cookie and QR + 6-digit pairing (hud/remote.js)._
+- [x] Reach the HUD from the phone over Tailscale (setup doc + smoke test) — phone-app path #improvement
+  - _Done 2026-12-14: tailscale serve (tailnet only), docs/PHONE.md, tested live on the iPhone._
 - [x] pull usage limit reset times from claude. provide a notification for when this happens #improvement
   - _Delivered (PR pending): a **USAGE LIMITS** panel + a new `usage` skill. `normalizeUsage` (pure, tested) ingests reset times from a declared source (`ADMIN_BRAIN_CLAUDE_USAGE` or `vault/State/claude-usage.json`) — accepting both the native shape and **Anthropic rate-limit headers** — derives per-limit `status`/countdown, and `GET /api/usage` serves them. The HUD shows each limit with a live countdown and fires **one browser notification per reset** (permission-gated, deduped). Degrades honestly to a "not configured" message; $0, no network, no deps. 16/16 tests + live browser pass. NB: Claude exposes no free/stable local reset source, so the file is the honest ingest point (hand-updated / pasted headers / a future updater)._
 - [ ] whenever a new project is made through the admin brain, add in an automatic task to run it through the council loop to write the initial project readme and develope the plan #improvement
@@ -75,3 +78,13 @@ project from one place, capture notes without leaving it, and eventually drive i
 
 > Tick a box in Obsidian to mark a goal done — Admin Brain's progress % updates automatically
 > across the brief, HUD, and metrics. Order here is a suggestion; reorder freely.
+- [ ] Phone layout polish: text wraps awkwardly in narrow boxes on the iPhone; widen fields and tidy wrapping #improvement
+  - _Description: noted 2026-12-14 while testing the new phone access. Works, but some boxes are too narrow so words break onto the next line._
+- [x] New HUD visual theme (colors + fonts), keeping the sci-fi tech HUD feel #improvement
+  - _Done 2026-12-14: Arc cyan palette + Exo 2 / IBM Plex Mono, fonts bundled locally._
+- [x] Add a second HUD tab, "Files", next to the projects view: browse, open and edit personal files (first use: the notes on people from the Connections plan, kept in vault/People) #improvement
+  - _Done 2026-12-14: Files tab with People / Research / Inbox folders; list, search, create, edit; phone layout._
+  - _Description: added 2026-12-14. Name the tab "Files" for now (not "People"). Should work on the phone too (phone access is token-protected; vault/People stays out of GitHub). Decide: which vault folders it shows, and whether the phone can edit or only read._
+- [x] Declutter the main HUD tab: remove the Trends, Sessions, Usage limits, Command deck and Feature loop panels #improvement
+  - _Done 2026-12-14: five panels removed; Run buttons unchanged._
+  - _Description: added 2026-12-14. Keep Portfolio, Needs attention, Focus today, Projects and Project goals. Decided 2026-12-14: keep the "▸ Run" buttons on goals exactly as they are; only the Feature loop panel goes (the loop keeps running behind the scenes)._
