@@ -23,6 +23,7 @@ import { briefingView, sendBriefingAudio } from './briefing.js';
 import { startAudioJob, audioStatus, DATE_RE } from '../skills/briefing/audio.js';
 import { localDate } from '../skills/briefing/briefing.js';
 import { execFile } from 'node:child_process';
+import { CAPTURE_PATH, bearerOf, isCaptureAuthed, validateCapture, writeCapture, rotateCaptureToken } from './capture.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -346,6 +347,23 @@ async function remoteGate(req, res, url) {
   const token = readToken();
   if (!token) { sendJson(res, 503, { ok: false, output: 'Phone access is off: no token file. Run  npm run hud:token  on the PC.' }); return true; }
 
+  // Capture inbox: a Bearer CAPTURE token opens POST /api/capture and nothing else (hud/capture.js).
+  // A Bearer header anywhere else is ignored, so it can never stand in for the sign-in cookie.
+  if (req.method === 'POST' && url.pathname === CAPTURE_PATH && bearerOf(req)) {
+    if (loginLimiter.locked()) { sendJson(res, 429, { ok: false, output: 'Too many wrong tokens. Try again in 15 minutes.' }); return true; }
+    if (!isCaptureAuthed(req, url.pathname)) {
+      loginLimiter.fail();
+      sendJson(res, 401, { ok: false, output: 'Wrong capture token. Make a new one with CAPTURE TOKEN in the HUD on the PC.' });
+      return true;
+    }
+    if (!String(req.headers['content-type'] || '').startsWith('application/json')) {
+      sendJson(res, 415, { ok: false, output: 'JSON only.' });
+      return true;
+    }
+    res.setHeader('cache-control', 'no-store');
+    return false; // continue to the capture route
+  }
+
   if (req.method === 'POST' && url.pathname === '/api/login') {
     if (loginLimiter.locked()) { sendJson(res, 429, { ok: false, output: 'Too many wrong tokens. Try again in 15 minutes.' }); return true; }
     let body = {};
@@ -395,6 +413,24 @@ const handle = (remote) => async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/whoami') return sendJson(res, 200, { remote });
     // Desktop only (not in the phone allowlist): a fresh pairing code + QR for the phone.
     if (req.method === 'POST' && url.pathname === '/api/pair') return sendJson(res, 200, await createPairing());
+    // Capture inbox: save a note to vault/Inbox. Phone: cookie or Bearer capture token (remoteGate).
+    if (req.method === 'POST' && url.pathname === CAPTURE_PATH) {
+      const raw = await readBody(req);
+      if (raw.length > 20000) return sendJson(res, 413, { ok: false, output: 'Too large.' });
+      let body = null;
+      try { body = JSON.parse(raw || '{}'); } catch { return sendJson(res, 400, { ok: false, output: 'Body must be JSON.' }); }
+      const v = validateCapture(body);
+      if (!v.ok) return sendJson(res, 400, { ok: false, output: v.error });
+      const { name } = writeCapture(vaultPath(), v.value);
+      return sendJson(res, 200, { ok: true, output: `Saved to Inbox: ${v.value.text.slice(0, 60)}`, name });
+    }
+    // Desktop only (not in the phone allowlist): make a new capture token for the iPhone Shortcut.
+    if (req.method === 'POST' && url.pathname === '/api/capture-token') {
+      const token = rotateCaptureToken();
+      const host = await tailscaleHost();
+      return sendJson(res, 200, { ok: true, token, url: host ? `https://${host}${CAPTURE_PATH}` : null,
+        output: host ? 'New capture token made. Any older Shortcut token stops working.' : 'Token made, but Tailscale is not signed in on this PC, so there is no phone address yet.' });
+    }
     // Files tab: fixed vault folders only (hud/files.js validates folder + name).
     if (url.pathname === '/api/files' || url.pathname === '/api/file') {
       try {

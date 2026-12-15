@@ -946,6 +946,31 @@ $('pair-btn').addEventListener('click', async () => {
 });
 $('pair-close').addEventListener('click', () => { $('pair-modal').hidden = true; });
 
+// ---- Capture token (desktop only): the secret the iPhone capture Shortcut sends (docs/CAPTURE.md) ----
+$('capture-btn').addEventListener('click', () => {
+  $('capture-out').hidden = true;
+  $('capture-token').value = '';
+  $('capture-note').textContent = '';
+  $('capture-modal').hidden = false;
+});
+$('capture-make').addEventListener('click', async (e) => {
+  e.currentTarget.disabled = true;
+  try {
+    const r = await fetch('/api/capture-token', { method: 'POST' }).then((x) => x.json());
+    if (!r.ok) throw new Error(r.output || 'failed');
+    $('capture-url').value = r.url || '(no Tailscale address yet)';
+    $('capture-token').value = `Bearer ${r.token}`;
+    $('capture-out').hidden = false;
+    $('capture-note').textContent = r.output || '';
+  } catch (err) {
+    $('capture-note').textContent = `Could not make a token: ${err.message}`;
+  } finally {
+    e.currentTarget.disabled = false;
+  }
+});
+for (const id of ['capture-url', 'capture-token']) $(id).addEventListener('focus', (e) => e.target.select());
+$('capture-close').addEventListener('click', () => { $('capture-modal').hidden = true; $('capture-token').value = ''; });
+
 // ---- Daily briefing: rendered note, Listen (Kokoro audio), section switches, run now (PC only) ----
 const briefing = { date: null, polling: null };
 
