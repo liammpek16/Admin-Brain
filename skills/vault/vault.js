@@ -453,6 +453,47 @@ export function setProjectGoalDescription(project, text, description) {
   return { ok: true };
 }
 
+// The dated note the HUD adds under a goal it ticks, so the roadmap shows when (and how) it closed.
+const HUD_DONE_RX = /^\s+[-*]\s+_Done \d{4}-\d{2}-\d{2} \(ticked in HUD\)\._\s*$/;
+const localDate = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/**
+ * Tick or untick one roadmap goal (the ○/✓ checkbox in the goals board). Flips only the checkbox
+ * character of the matching goal line, in whichever of the project's plan notes holds it. Ticking
+ * adds `  - _Done <local date> (ticked in HUD)._` under the goal's own indented lines; unticking
+ * removes that note (hand-written Done/Built notes stay). Refuses (no write) on an unknown goal or
+ * a goal already in the requested state. Returns { ok, error? }.
+ */
+export function setProjectGoalDone(project, text, done, date = localDate()) {
+  const want = String(text || '').trim();
+  if (!want) return { ok: false, error: 'no goal given' };
+  if (typeof done !== 'boolean') return { ok: false, error: 'done must be true or false' };
+  const plans = readFolder('Plans', 'plan').filter((p) => (p.data.project || '') === project);
+  if (!plans.length) return { ok: false, error: `no roadmap for ${project}` };
+  for (const pl of plans) {
+    const parsed = parseSteps(pl);
+    const block = parsed && parsed.blocks.find((b) => b.text === want);
+    if (!block) continue;
+    const prefix = block.lines[0].match(/^([-*]\s+\[)([ xX])(\])/);
+    if (!prefix) return { ok: false, error: `goal not found: ${want}` };
+    if ((prefix[2].toLowerCase() === 'x') === done) {
+      return { ok: false, error: done ? 'that goal is already marked done' : 'that goal is already open' };
+    }
+    block.lines[0] = `${prefix[1]}${done ? 'x' : ' '}${prefix[3]}${block.lines[0].slice(prefix[0].length)}`;
+    if (done) {
+      let at = 1; // after the goal's own indented sub-lines, before any heading that follows it
+      while (at < block.lines.length && /^\s+\S/.test(block.lines[at])) at++;
+      block.lines.splice(at, 0, `  - _Done ${date} (ticked in HUD)._`);
+    } else {
+      block.lines = block.lines.filter((l, i) => i === 0 || !HUD_DONE_RX.test(l));
+    }
+    writeSteps(pl, parsed, parsed.blocks);
+    return { ok: true };
+  }
+  return { ok: false, error: `goal not found: ${want}` };
+}
+
 // CLI: `node skills/vault/vault.js` → prints the normalized projects as JSON.
 if (isMain(import.meta.url)) {
   getProjects().then((p) => console.log(JSON.stringify(p, null, 2)));
