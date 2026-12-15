@@ -42,6 +42,7 @@ export const REMOTE_ALLOWED = new Set([
   'POST /api/project/edit-goal',
   'POST /api/project/goal-description',
   'POST /api/project/goal-kind',
+  'POST /api/project/goal-done',
   'POST /api/project/reorder-goals',
 ]);
 

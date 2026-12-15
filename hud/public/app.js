@@ -203,11 +203,13 @@ async function loadGoals(opts = {}) {
     const kindBtn = `<button class="goal-kind" title="Move to ${otherKind}s" data-project="${escAttr(p.name)}" data-goal="${escAttr(g.text)}" data-kind="${otherKind}">⇄</button>`;
     // Remove this goal from the roadmap (guarded server-side, confirmed on click; git-recoverable).
     const del = `<button class="goal-del" title="Delete this goal from the roadmap (git-recoverable)" data-project="${escAttr(p.name)}" data-goal="${escAttr(g.text)}">✕</button>`;
-    if (g.done) return `<li class="goal done" data-goal="${escAttr(g.text)}" data-kind="${g.kind}">${grip}<span class="gcheck">✓</span><span class="gtext">${esc(g.text)}</span>${meta}${editBtn}${kindBtn}${del}${desc}</li>`;
+    // The ○/✓ is a button: tick an open goal done, or reopen a done one (writes the roadmap checkbox).
+    const tick = (done) => `<button class="gcheck goal-tick${done ? '' : ' dim'}" title="${done ? 'Reopen this goal' : 'Mark this goal done'}" aria-label="${done ? 'Reopen' : 'Mark done'}: ${escAttr(g.text)}" data-project="${escAttr(p.name)}" data-goal="${escAttr(g.text)}" data-done="${done ? '1' : '0'}">${done ? '✓' : '○'}</button>`;
+    if (g.done) return `<li class="goal done" data-goal="${escAttr(g.text)}" data-kind="${g.kind}">${grip}${tick(true)}<span class="gtext">${esc(g.text)}</span>${meta}${editBtn}${kindBtn}${del}${desc}</li>`;
     const ctrl = p.hasOpenCycle
       ? `<span class="pill inflight">in flight</span>`
       : `<button class="btn goal-run" data-project="${escAttr(p.name)}" data-goal="${escAttr(g.text)}">▸ Run</button>`;
-    return `<li class="goal" data-goal="${escAttr(g.text)}" data-kind="${g.kind}">${grip}<span class="gcheck dim">○</span><span class="gtext">${esc(g.text)}</span>${meta}${ctrl}${editBtn}${kindBtn}${del}${desc}</li>`;
+    return `<li class="goal" data-goal="${escAttr(g.text)}" data-kind="${g.kind}">${grip}${tick(false)}<span class="gtext">${esc(g.text)}</span>${meta}${ctrl}${editBtn}${kindBtn}${del}${desc}</li>`;
   };
 
   // A labeled kind-group (CHECKPOINTS / IMPROVEMENTS). Open goals render in the group's main list;
@@ -380,6 +382,48 @@ async function loopPost(url, payload, running) {
   }
 }
 
+// Tick / reopen a goal from the board. A done goal drops into the collapsed "✓ N completed" list,
+// so a toast right where you are offers Undo for a few seconds (reopening works from ✓ any time).
+let goalToastTimer = null;
+function showGoalToast(message, undo) {
+  let t = $('goal-toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'goal-toast';
+    t.setAttribute('role', 'status');
+    document.body.appendChild(t);
+  }
+  t.innerHTML = `<span class="goal-toast-msg"></span>${undo ? '<button class="btn goal-toast-undo">Undo</button>' : ''}`;
+  t.querySelector('.goal-toast-msg').textContent = message;
+  if (undo) t.querySelector('.goal-toast-undo').onclick = () => { hideGoalToast(); undo(); };
+  t.classList.add('show');
+  clearTimeout(goalToastTimer);
+  goalToastTimer = setTimeout(hideGoalToast, 12000);
+}
+function hideGoalToast() {
+  clearTimeout(goalToastTimer);
+  const t = $('goal-toast');
+  if (t) t.classList.remove('show');
+}
+
+async function setGoalDone(project, goal, done, { offerUndo = true } = {}) {
+  const log = $('loop-log');
+  log.textContent = `▶ ${done ? 'marking done' : 'reopening'}…`;
+  try {
+    const r = await fetch('/api/project/goal-done', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ project, goal, done }),
+    }).then((r) => r.json());
+    log.textContent = `${r.ok ? '✓' : '✗'} ${r.output || ''}`;
+    if (r.ok) showGoalToast(`${done ? '✓ Done' : '○ Reopened'}: ${goal}`, offerUndo ? () => setGoalDone(project, goal, !done, { offerUndo: false }) : null);
+    else showGoalToast(`✗ ${r.output || 'failed'}`, null);
+  } catch (e) {
+    log.textContent = `✗ ${e}`;
+    showGoalToast(`✗ ${e}`, null);
+  }
+  await Promise.all([loadOverview(), loadGoals()]);
+}
+
 async function loadTrend() {
   if (!$('spark')) return; // Trends panel removed
   const metric = $('metric').value;
@@ -546,6 +590,8 @@ $('loop-active')?.addEventListener('click', async (e) => {
 $('goals-board').addEventListener('click', async (e) => {
   const run = e.target.closest('button.goal-run');
   if (run) { run.disabled = true; await loopPost('/api/loop/select-goal', { project: run.dataset.project, goal: run.dataset.goal }, `run goal`); return; }
+  const tick = e.target.closest('button.goal-tick');
+  if (tick) { tick.disabled = true; await setGoalDone(tick.dataset.project, tick.dataset.goal, tick.dataset.done !== '1'); return; }
   const descBtn = e.target.closest('button.goal-desc-btn');
   if (descBtn) { startDescEdit(descBtn); return; }
   const editBtn = e.target.closest('button.goal-edit');

@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 
-import { getProjects, healthCounts, needsAttention, getSessions, sessionsWithin, updateProjectField, createProject, projectGoals, setProjectNext, addProjectGoal, reorderProjectGoals, deleteProjectGoal, setProjectGoalKind, editProjectGoal, setProjectGoalDescription, today } from '../skills/vault/vault.js';
+import { getProjects, healthCounts, needsAttention, getSessions, sessionsWithin, updateProjectField, createProject, projectGoals, setProjectNext, addProjectGoal, reorderProjectGoals, deleteProjectGoal, setProjectGoalKind, editProjectGoal, setProjectGoalDescription, setProjectGoalDone, today } from '../skills/vault/vault.js';
 import { openInbox, focusToday, summaryParagraph } from '../skills/inbox/inbox.js';
 import { trend } from '../skills/trends/trends.js';
 import { normalizeUsage, readUsageResets } from '../skills/usage/usage.js';
@@ -502,6 +502,15 @@ const handle = (remote) => async (req, res) => {
           ? { ok: false, error: 'description must be a string' }
           : setProjectGoalDescription(String(project || ''), String(goal || ''), description ?? '');
         r = res2.ok ? { ok: true, output: `${String(description ?? '').trim() ? 'Saved' : 'Cleared'} description for ${goal}.` } : { ok: false, output: res2.error || 'failed' };
+      } catch (e) { r = { ok: false, output: String((e && e.message) || e) }; }
+      return sendJson(res, r.ok ? 200 : 400, r);
+    }
+    if (req.method === 'POST' && url.pathname === '/api/project/goal-done') {
+      let r = { ok: false, output: 'Bad request.' };
+      try {
+        const { project, goal, done } = JSON.parse((await readBody(req)) || '{}');
+        const res2 = setProjectGoalDone(String(project || ''), String(goal || ''), done);
+        r = res2.ok ? { ok: true, output: `${done ? 'Marked done' : 'Reopened'}: ${goal}` } : { ok: false, output: res2.error || 'failed' };
       } catch (e) { r = { ok: false, output: String((e && e.message) || e) }; }
       return sendJson(res, r.ok ? 200 : 400, r);
     }
