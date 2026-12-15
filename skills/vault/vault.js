@@ -34,12 +34,16 @@ export async function getProjects() {
     const lastActivity = gitDate || n.mtime;
     const name = d.name || n.name;
     const milestones = progressFor(name);
+    const nx = effectiveNext(name, d.next);
     return {
       name,
       status: (d.status || 'unknown').toLowerCase(),
       health: (d.health || 'gray').toLowerCase(),
       priority: (d.priority || 'med').toLowerCase(),
-      next: d.next || '',
+      next: nx.next,
+      nextSource: nx.source,
+      nextNoted: d.next || '',
+      lifePlan: d.life_plan === true, // a 2027 life-plan project (SELECT boosts it)
       updated: d.updated || null,
       repo,
       localPath: typeof d.local_path === 'string' ? d.local_path.trim() : '',
@@ -213,6 +217,31 @@ export function projectGoals(name) {
     }
   }
   return goals;
+}
+
+/** A goal only Liam can close (a gate or a check), marked "(human)" in its text. */
+export const isHumanGoal = (text) => /\(human\b/i.test(String(text || ''));
+
+/**
+ * The project's real next step. The note's `next` is kept while it is still open (or isn't a
+ * roadmap goal at all, e.g. "Define scope"). Once the roadmap goal it names is ticked done, `next`
+ * moves on to the first open goal in roadmap order, so Focus, the brief and SELECT never show a
+ * finished goal. No open goals left → ''. `source`: 'note' | 'roadmap' (advanced) | 'none'.
+ */
+export function effectiveNext(name, noted) {
+  const want = String(noted || '').trim();
+  const goals = projectGoals(name);
+  // Exact match, else the noted text starts with the goal (a `next` set by hand often adds detail,
+  // e.g. "Cassidy screen (12-14): prep company…" for the goal "Cassidy screen (12-14)").
+  const w = want.toLowerCase();
+  const match = !want ? null
+    : goals.find((g) => g.text.toLowerCase() === w)
+      || goals.find((g) => g.text.length >= 12 && w.startsWith(g.text.toLowerCase()));
+  if (want && (!match || !match.done)) return { next: want, source: 'note' };
+  // Roll over to the first open goal Claude can work on; "(human)" checks (gates) are skipped
+  // unless they're all that's left.
+  const open = goals.find((g) => !g.done && !isHumanGoal(g.text)) || goals.find((g) => !g.done);
+  return open ? { next: open.text, source: 'roadmap' } : { next: '', source: 'none' };
 }
 
 /** Set the human-owned `next` on a project note (manual goal selection). Returns true on success. */
