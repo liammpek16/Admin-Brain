@@ -373,6 +373,11 @@ body.remote select.edit { pointer-events: none; opacity: 0.75; }
 .pair-qr svg { width: 240px; height: 240px; background: #fff; padding: 8px; border-radius: 6px; }
 .pair-code { font-size: 34px; letter-spacing: 6px; color: var(--cyan); margin: 10px 0 4px; }
 body.remote #pair-btn { display: none !important; }
+body.remote #capture-btn { display: none !important; }
+.capture-card { text-align: left; width: min(92vw, 460px); }
+.capture-card h2, .capture-card > .btn { text-align: center; }
+.capture-card label { display: block; margin: 10px 0 3px; font-size: 10px; letter-spacing: 1px; }
+.capture-field { width: 100%; box-sizing: border-box; padding: 6px 8px; background: rgba(0,0,0,0.35); border: 1px solid var(--edge); border-radius: 4px; color: var(--fg); font-family: var(--font-data); font-size: 11px; }
 
 /* ---- theme fonts: Exo 2 for headings, labels and buttons; IBM Plex Mono for data ---- */
 h2, .subtitle, .btn, .pill, .proj-head, .meta, .live, .glance-nums span, .pair-card h2 { font-family: var(--font-head); font-weight: 500; }

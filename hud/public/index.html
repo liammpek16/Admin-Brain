@@ -24,7 +24,24 @@
       <span class="voice-status dim" id="tts-status"></span>
       <span class="meta" id="meta">initialising…</span>
       <button id="pair-btn" class="btn" title="Sign in your phone (QR + 6-digit code, expires in 5 minutes)">📱 PAIR PHONE</button>
+      <button id="capture-btn" class="btn" title="Make the token for the iPhone capture Shortcut (see docs/CAPTURE.md)">✎ CAPTURE TOKEN</button>
       <button id="refresh" class="btn">↻ SYNC</button>
+    </div>
+    <div id="capture-modal" class="pair-modal" hidden>
+      <div class="pair-card capture-card" role="dialog" aria-label="Capture token for the iPhone Shortcut">
+        <h2>CAPTURE TOKEN</h2>
+        <p class="dim">A new token replaces the old one: the Shortcut stops working until you paste the new one in.</p>
+        <button id="capture-make" class="btn" type="button">Make a new token</button>
+        <div id="capture-out" hidden>
+          <label class="dim" for="capture-url">URL</label>
+          <input id="capture-url" class="capture-field" readonly>
+          <label class="dim" for="capture-token">Authorization header value</label>
+          <input id="capture-token" class="capture-field" readonly>
+          <p class="dim">Paste both into the Shortcut's "Get Contents of URL" step (docs/CAPTURE.md). This is the only time the token is shown.</p>
+        </div>
+        <p id="capture-note" class="dim"></p>
+        <button id="capture-close" class="btn" type="button">Close</button>
+      </div>
     </div>
     <div id="pair-modal" class="pair-modal" hidden>
       <div class="pair-card" role="dialog" aria-label="Pair your phone">
